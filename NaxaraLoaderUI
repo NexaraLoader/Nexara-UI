@@ -1416,8 +1416,7 @@ local function CreateNexaraCustomUI(ctx)
                 -- Never trap touch users without an on-screen reopen button.
                 if MobileToggleBtn and (Config.PlatformMode == "Mobile" or UIState.Touch or UIState.SawTouch or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled)) then
                     pcall(function()
-                        MobileToggleBtn.Position = Theme._clampMobBtnPos(MobileToggleBtn.Position)
-                        MobileToggleBtn.Visible = true
+                        if Theme._setMobileToggleVisible then Theme._setMobileToggleVisible(true) else MobileToggleBtn.Visible = true end
                     end)
                 end
             end
@@ -1453,8 +1452,7 @@ local function CreateNexaraCustomUI(ctx)
                 end
                 if MobileToggleBtn then
                     pcall(function()
-                        MobileToggleBtn.Position = Theme._clampMobBtnPos(MobileToggleBtn.Position)
-                        MobileToggleBtn.Visible = true
+                        if Theme._setMobileToggleVisible then Theme._setMobileToggleVisible(true) else MobileToggleBtn.Visible = true end
                     end)
                 end
                 UpdateResponsiveScale()
@@ -1797,6 +1795,8 @@ local function CreateNexaraCustomUI(ctx)
             for _, d in ipairs(ScreenGui:GetDescendants()) do
                 applyToInstance(d, hasImg, uiTrans)
             end
+            if Theme._syncNeonGlow then pcall(Theme._syncNeonGlow) end
+            if Theme._syncWatermarkTheme then pcall(Theme._syncWatermarkTheme) end
         end
 
         function Theme.ApplyThemePreset(presetName)
@@ -1819,6 +1819,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.UI_Transparency = 0
             Config.UI_BgImage = ""
             Config.UI_BgImageOpacity = 35
+            Config.UI_NeonGlow = false
             Theme.ApplyThemePreset("Nexara Dark")
         end
     end
@@ -1893,6 +1894,74 @@ local function CreateNexaraCustomUI(ctx)
     local MobIconCorner = Instance.new("UICorner")
     MobIconCorner.CornerRadius = UDim.new(1, 0)
     MobIconCorner.Parent = MobIcon
+
+    local MobToggleScale = Instance.new("UIScale")
+    MobToggleScale.Name = "MobToggleScale"
+    MobToggleScale.Scale = MobileToggleBtn.Visible and 1.0 or 0.78
+    MobToggleScale.Parent = MobileToggleBtn
+    if not MobileToggleBtn.Visible then
+        MobileToggleBtn.BackgroundTransparency = 1
+        MobIcon.ImageTransparency = 1
+        MobStroke.Transparency = 1
+    end
+
+    do
+        local mobVisTok = 0
+        local mobVisTarget = MobileToggleBtn.Visible
+        local mobVisTweens = {}
+        Theme._setMobileToggleVisible = function(show, instant)
+            if not (MobileToggleBtn and MobileToggleBtn.Parent) then return end
+            local want = (show == true)
+            if want then
+                MobileToggleBtn.Position = Theme._clampMobBtnPos(MobileToggleBtn.Position)
+            end
+            if want == mobVisTarget and not instant and MobileToggleBtn.Visible == want then return end
+            mobVisTarget = want
+            mobVisTok = mobVisTok + 1
+            local myTok = mobVisTok
+            for _, tw in ipairs(mobVisTweens) do pcall(function() tw:Cancel() end) end
+            table.clear(mobVisTweens)
+            if want then
+                MobileToggleBtn.Visible = true
+                if instant then
+                    MobileToggleBtn.BackgroundTransparency = 0
+                    MobIcon.ImageTransparency = 0
+                    MobStroke.Transparency = 0
+                    MobToggleScale.Scale = 1.0
+                else
+                    if MobileToggleBtn.BackgroundTransparency >= 0.95 then MobToggleScale.Scale = 0.78 end
+                    local ti = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                    local t1 = TweenService:Create(MobileToggleBtn, ti, { BackgroundTransparency = 0 })
+                    local t2 = TweenService:Create(MobIcon, ti, { ImageTransparency = 0 })
+                    local t3 = TweenService:Create(MobStroke, ti, { Transparency = 0 })
+                    local t4 = TweenService:Create(MobToggleScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
+                    table.insert(mobVisTweens, t1); table.insert(mobVisTweens, t2); table.insert(mobVisTweens, t3); table.insert(mobVisTweens, t4)
+                    t1:Play(); t2:Play(); t3:Play(); t4:Play()
+                end
+            else
+                if instant or not MobileToggleBtn.Visible then
+                    MobileToggleBtn.BackgroundTransparency = 1
+                    MobIcon.ImageTransparency = 1
+                    MobStroke.Transparency = 1
+                    MobToggleScale.Scale = 0.78
+                    MobileToggleBtn.Visible = false
+                else
+                    local ti = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                    local t1 = TweenService:Create(MobileToggleBtn, ti, { BackgroundTransparency = 1 })
+                    local t2 = TweenService:Create(MobIcon, ti, { ImageTransparency = 1 })
+                    local t3 = TweenService:Create(MobStroke, ti, { Transparency = 1 })
+                    local t4 = TweenService:Create(MobToggleScale, ti, { Scale = 0.78 })
+                    table.insert(mobVisTweens, t1); table.insert(mobVisTweens, t2); table.insert(mobVisTweens, t3); table.insert(mobVisTweens, t4)
+                    t1:Play(); t2:Play(); t3:Play(); t4:Play()
+                    task.delay(0.19, function()
+                        if mobVisTok == myTok and not mobVisTarget and MobileToggleBtn and MobileToggleBtn.Parent then
+                            MobileToggleBtn.Visible = false
+                        end
+                    end)
+                end
+            end
+        end
+    end
 
     do
         local _mobToggleV2 = true
@@ -2018,6 +2087,379 @@ local function CreateNexaraCustomUI(ctx)
     local LogoBadgeCorner = Instance.new("UICorner")
     LogoBadgeCorner.CornerRadius = UDim.new(0, 4)
     LogoBadgeCorner.Parent = LogoBadge
+
+    -- Optional animated neon light sweep around MainFrame border and across NEXARA title
+    do
+        local MainNeonGrad = Instance.new("UIGradient")
+        MainNeonGrad.Name = "Nexara_MainNeonGrad"
+        MainNeonGrad.Enabled = false
+        MainNeonGrad:SetAttribute("NexaraThIgnore", true)
+        MainNeonGrad.Parent = MainStroke
+
+        local LogoNeonGrad = Instance.new("UIGradient")
+        LogoNeonGrad.Name = "Nexara_LogoNeonGrad"
+        LogoNeonGrad.Enabled = false
+        LogoNeonGrad:SetAttribute("NexaraThIgnore", true)
+        LogoNeonGrad.Parent = LogoTitle
+
+        local LogoNeonStroke = Instance.new("UIStroke")
+        LogoNeonStroke.Name = "Nexara_LogoNeonStroke"
+        LogoNeonStroke.Thickness = 0.85
+        LogoNeonStroke.Transparency = 0.55
+        LogoNeonStroke.Enabled = false
+        LogoNeonStroke:SetAttribute("NexaraThIgnore", true)
+        LogoNeonStroke.Parent = LogoTitle
+
+        local BadgeNeonStroke = Instance.new("UIStroke")
+        BadgeNeonStroke.Name = "Nexara_BadgeNeonStroke"
+        BadgeNeonStroke.Thickness = 1
+        BadgeNeonStroke.Transparency = 0.35
+        BadgeNeonStroke.Enabled = false
+        BadgeNeonStroke:SetAttribute("NexaraThIgnore", true)
+        BadgeNeonStroke.Parent = LogoBadge
+
+        function Theme._syncNeonGlow()
+            local on = (Config.UI_NeonGlow == true)
+            local acc = Theme.Accent or Color3.fromRGB(0, 120, 255)
+            local baseBorder = (Theme.CardStroke or Color3.fromRGB(45, 48, 64)):Lerp(acc, 0.28)
+            local hotCore = acc:Lerp(Color3.new(1, 1, 1), 0.78)
+            local baseTxt = (Theme.Text or Color3.new(1, 1, 1)):Lerp(acc, 0.22)
+
+            if on then
+                MainNeonGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.00, baseBorder),
+                    ColorSequenceKeypoint.new(0.36, acc),
+                    ColorSequenceKeypoint.new(0.50, hotCore),
+                    ColorSequenceKeypoint.new(0.64, acc),
+                    ColorSequenceKeypoint.new(1.00, baseBorder),
+                })
+                MainNeonGrad.Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0.00, 0.52),
+                    NumberSequenceKeypoint.new(0.36, 0.06),
+                    NumberSequenceKeypoint.new(0.50, 0.00),
+                    NumberSequenceKeypoint.new(0.64, 0.06),
+                    NumberSequenceKeypoint.new(1.00, 0.52),
+                })
+                LogoNeonGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.00, baseTxt),
+                    ColorSequenceKeypoint.new(0.34, acc),
+                    ColorSequenceKeypoint.new(0.50, hotCore),
+                    ColorSequenceKeypoint.new(0.66, acc),
+                    ColorSequenceKeypoint.new(1.00, baseTxt),
+                })
+                MainStroke.Color = Color3.new(1, 1, 1)
+                MainStroke.Thickness = 2.2
+                MainNeonGrad.Enabled = true
+                LogoTitle.TextColor3 = Color3.new(1, 1, 1)
+                LogoNeonGrad.Enabled = true
+                LogoNeonStroke.Color = acc
+                LogoNeonStroke.Enabled = true
+                BadgeNeonStroke.Color = acc
+                BadgeNeonStroke.Enabled = true
+            else
+                MainNeonGrad.Enabled = false
+                MainStroke.Color = Theme.CardStroke
+                MainStroke.Thickness = 1
+                LogoNeonGrad.Enabled = false
+                LogoNeonStroke.Enabled = false
+                BadgeNeonStroke.Enabled = false
+                LogoTitle.TextColor3 = Theme.Text
+            end
+        end
+
+        table.insert(Theme._accentHooks, function()
+            if Theme._syncNeonGlow then pcall(Theme._syncNeonGlow) end
+            if Theme._syncWatermarkTheme then pcall(Theme._syncWatermarkTheme) end
+        end)
+
+        ConnectUI(RunService.RenderStepped, function()
+            if not Config.UI_NeonGlow or not MainFrame or not MainFrame.Visible then return end
+            local t = os.clock()
+            MainNeonGrad.Rotation = (t * 115) % 360
+            LogoNeonGrad.Offset = Vector2.new(((t * 0.95) % 2.4) - 1.2, 0)
+            local pulse = 0.5 + 0.5 * math.sin(t * 4.5)
+            LogoNeonStroke.Transparency = 0.46 + 0.24 * (1 - pulse)
+            BadgeNeonStroke.Transparency = 0.22 + 0.36 * (1 - pulse)
+        end)
+    end
+
+    -- ==================== CAPSULE WATERMARK (Icon + Name + FPS + Ping, Fade In/Out) ====================
+    do
+        local wmCard = Instance.new("CanvasGroup")
+        wmCard.Name = "Nexara_Watermark"
+        wmCard.AutomaticSize = Enum.AutomaticSize.X
+        wmCard.Size = UDim2.fromOffset(0, 30)
+        if tonumber(Config.WatermarkPosX) and tonumber(Config.WatermarkPosY) then
+            wmCard.Position = UDim2.fromOffset(Config.WatermarkPosX, Config.WatermarkPosY)
+        else
+            wmCard.Position = UDim2.new(0, 18, 0, 62)
+        end
+        wmCard.BackgroundColor3 = Theme.Sidebar
+        wmCard.BackgroundTransparency = 0.14
+        wmCard.GroupTransparency = 1
+        wmCard.BorderSizePixel = 0
+        wmCard.Active = true
+        wmCard.Visible = false
+        wmCard.ZIndex = 90
+        wmCard:SetAttribute("NexaraThIgnore", true)
+        wmCard.Parent = ScreenGui
+        Instance.new("UICorner", wmCard).CornerRadius = UDim.new(1, 0)
+
+        local wmScale = Instance.new("UIScale", wmCard)
+        wmScale.Scale = 0.92
+
+        local wmStroke = Instance.new("UIStroke", wmCard)
+        wmStroke.Color = Theme.CardStroke
+        wmStroke.Thickness = 1
+        wmStroke:SetAttribute("NexaraThIgnore", true)
+
+        local wmNeonGrad = Instance.new("UIGradient", wmStroke)
+        wmNeonGrad.Name = "Nexara_WmNeonGrad"
+        wmNeonGrad.Enabled = false
+        wmNeonGrad:SetAttribute("NexaraThIgnore", true)
+
+        local wmPad = Instance.new("UIPadding", wmCard)
+        wmPad.PaddingLeft = UDim.new(0, 12)
+        wmPad.PaddingRight = UDim.new(0, 12)
+
+        local wmLayout = Instance.new("UIListLayout", wmCard)
+        wmLayout.FillDirection = Enum.FillDirection.Horizontal
+        wmLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+        wmLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        wmLayout.Padding = UDim.new(0, 8)
+
+        local wmBrand = Instance.new("TextLabel", wmCard)
+        wmBrand.Name = "Brand"
+        wmBrand.LayoutOrder = 2
+        wmBrand.AutomaticSize = Enum.AutomaticSize.X
+        wmBrand.Size = UDim2.fromOffset(0, 20)
+        wmBrand.BackgroundTransparency = 1
+        wmBrand.Font = Enum.Font.GothamBold
+        wmBrand.TextSize = 11.5
+        wmBrand.TextColor3 = Theme.Accent
+        wmBrand.Text = "NEXARA"
+        wmBrand:SetAttribute("NexaraThIgnore", true)
+
+        local function makeSep(order)
+            local s = Instance.new("Frame", wmCard)
+            s.LayoutOrder = order
+            s.Size = UDim2.fromOffset(1, 12)
+            s.BackgroundColor3 = Theme.CardStroke
+            s.BackgroundTransparency = 0.35
+            s.BorderSizePixel = 0
+            s:SetAttribute("NexaraThIgnore", true)
+            return s
+        end
+        local sep1 = makeSep(3)
+
+        local wmName = Instance.new("TextLabel", wmCard)
+        wmName.Name = "UserName"
+        wmName.LayoutOrder = 4
+        wmName.AutomaticSize = Enum.AutomaticSize.X
+        wmName.Size = UDim2.fromOffset(0, 20)
+        wmName.BackgroundTransparency = 1
+        wmName.Font = Enum.Font.GothamMedium
+        wmName.TextSize = 11
+        wmName.TextColor3 = Theme.Text
+        wmName.Text = (LocalPlayer and (LocalPlayer.DisplayName or LocalPlayer.Name)) or "Player"
+        wmName:SetAttribute("NexaraThIgnore", true)
+
+        local sep2 = makeSep(5)
+
+        local wmFps = Instance.new("TextLabel", wmCard)
+        wmFps.Name = "FpsLbl"
+        wmFps.LayoutOrder = 6
+        wmFps.AutomaticSize = Enum.AutomaticSize.X
+        wmFps.Size = UDim2.fromOffset(0, 20)
+        wmFps.BackgroundTransparency = 1
+        wmFps.Font = Enum.Font.GothamMedium
+        wmFps.TextSize = 11
+        wmFps.TextColor3 = Theme.TextDim
+        wmFps.Text = "60 fps"
+        wmFps:SetAttribute("NexaraThIgnore", true)
+
+        local sep3 = makeSep(7)
+
+        local pingWrap = Instance.new("Frame", wmCard)
+        pingWrap.Name = "PingWrap"
+        pingWrap.LayoutOrder = 8
+        pingWrap.AutomaticSize = Enum.AutomaticSize.X
+        pingWrap.Size = UDim2.fromOffset(0, 20)
+        pingWrap.BackgroundTransparency = 1
+        local pLay = Instance.new("UIListLayout", pingWrap)
+        pLay.FillDirection = Enum.FillDirection.Horizontal
+        pLay.VerticalAlignment = Enum.VerticalAlignment.Center
+        pLay.Padding = UDim.new(0, 5)
+
+        local wmPingDot = Instance.new("Frame", pingWrap)
+        wmPingDot.Size = UDim2.fromOffset(6, 6)
+        wmPingDot.BackgroundColor3 = Color3.fromRGB(70, 230, 140)
+        wmPingDot.BorderSizePixel = 0
+        wmPingDot:SetAttribute("NexaraThIgnore", true)
+        Instance.new("UICorner", wmPingDot).CornerRadius = UDim.new(1, 0)
+
+        local wmPing = Instance.new("TextLabel", pingWrap)
+        wmPing.Name = "PingLbl"
+        wmPing.AutomaticSize = Enum.AutomaticSize.X
+        wmPing.Size = UDim2.fromOffset(0, 20)
+        wmPing.BackgroundTransparency = 1
+        wmPing.Font = Enum.Font.GothamMedium
+        wmPing.TextSize = 11
+        wmPing.TextColor3 = Theme.Text
+        wmPing.Text = "0 ms"
+        wmPing:SetAttribute("NexaraThIgnore", true)
+
+        -- Drag support
+        local wmDrag, wmDragInp, wmDragStart, wmStartPos = false, nil, nil, nil
+        wmCard.InputBegan:Connect(function(inp)
+            if Config.LockGUI then return end
+            if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                wmDrag = true
+                wmDragStart = inp.Position
+                wmStartPos = wmCard.Position
+                inp.Changed:Connect(function()
+                    if inp.UserInputState == Enum.UserInputState.End then
+                        wmDrag = false
+                        Config.WatermarkPosX = wmCard.Position.X.Offset
+                        Config.WatermarkPosY = wmCard.Position.Y.Offset
+                    end
+                end)
+            end
+        end)
+        wmCard.InputChanged:Connect(function(inp)
+            if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+                wmDragInp = inp
+            end
+        end)
+        ConnectUI(UserInputService.InputChanged, function(inp)
+            if wmDrag and inp == wmDragInp and wmCard and wmCard.Parent then
+                local d = inp.Position - wmDragStart
+                wmCard.Position = UDim2.new(wmStartPos.X.Scale, wmStartPos.X.Offset + d.X, wmStartPos.Y.Scale, wmStartPos.Y.Offset + d.Y)
+            end
+        end)
+
+        local function syncWmTheme()
+            local acc = Theme.Accent or Color3.fromRGB(0, 120, 255)
+            wmCard.BackgroundColor3 = Theme.Sidebar or Color3.fromRGB(16, 17, 22)
+            wmBrand.TextColor3 = acc
+            wmName.TextColor3 = Theme.Text or Color3.new(1, 1, 1)
+            wmFps.TextColor3 = Theme.TextDim or Color3.fromRGB(185, 190, 208)
+            wmPing.TextColor3 = Theme.Text or Color3.new(1, 1, 1)
+            for _, sp in ipairs({ sep1, sep2, sep3 }) do
+                sp.BackgroundColor3 = Theme.CardStroke or Color3.fromRGB(48, 52, 68)
+            end
+            if Config.UI_NeonGlow == true then
+                local baseB = (Theme.CardStroke or Color3.fromRGB(45, 48, 64)):Lerp(acc, 0.28)
+                local hot = acc:Lerp(Color3.new(1, 1, 1), 0.78)
+                wmNeonGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0.00, baseB),
+                    ColorSequenceKeypoint.new(0.38, acc),
+                    ColorSequenceKeypoint.new(0.50, hot),
+                    ColorSequenceKeypoint.new(0.62, acc),
+                    ColorSequenceKeypoint.new(1.00, baseB),
+                })
+                wmStroke.Color = Color3.new(1, 1, 1)
+                wmStroke.Thickness = 1.6
+                wmNeonGrad.Enabled = true
+            else
+                wmNeonGrad.Enabled = false
+                wmStroke.Color = Theme.CardStroke or Color3.fromRGB(45, 48, 64)
+                wmStroke.Thickness = 1
+            end
+            local isStr = (Config.StreamerMode == true)
+            wmName.Text = isStr and "Streamer" or ((LocalPlayer and (LocalPlayer.DisplayName or LocalPlayer.Name)) or "Player")
+        end
+
+        local wmToken = 0
+        local wmVisibleTarget = false
+        local wmTweens = {}
+        function Theme.SetWatermarkVisible(show, instant)
+            local want = (show == true)
+            if want == wmVisibleTarget and not instant and wmCard.Visible == want then
+                syncWmTheme()
+                return
+            end
+            wmVisibleTarget = want
+            wmToken = wmToken + 1
+            local myTok = wmToken
+            for _, tw in ipairs(wmTweens) do pcall(function() tw:Cancel() end) end
+            table.clear(wmTweens)
+            syncWmTheme()
+            if want then
+                wmCard.Visible = true
+                if instant then
+                    wmCard.GroupTransparency = 0
+                    wmScale.Scale = 1.0
+                else
+                    if wmCard.GroupTransparency >= 0.95 then wmScale.Scale = 0.90 end
+                    local t1 = TweenService:Create(wmCard, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { GroupTransparency = 0 })
+                    local t2 = TweenService:Create(wmScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
+                    table.insert(wmTweens, t1); table.insert(wmTweens, t2)
+                    t1:Play(); t2:Play()
+                end
+            else
+                if instant or not wmCard.Visible then
+                    wmCard.GroupTransparency = 1
+                    wmScale.Scale = 0.90
+                    wmCard.Visible = false
+                else
+                    local t1 = TweenService:Create(wmCard, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 })
+                    local t2 = TweenService:Create(wmScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.90 })
+                    table.insert(wmTweens, t1); table.insert(wmTweens, t2)
+                    t1:Play(); t2:Play()
+                    task.delay(0.19, function()
+                        if wmToken == myTok and not wmVisibleTarget and wmCard and wmCard.Parent then
+                            wmCard.Visible = false
+                        end
+                    end)
+                end
+            end
+        end
+        Theme._syncWatermarkTheme = syncWmTheme
+        table.insert(Theme._accentHooks, syncWmTheme)
+
+        local StatsSvc = game:GetService("Stats")
+        local fpsFrames, fpsAccum, lastPingClk = 0, 0, 0
+        ConnectUI(RunService.RenderStepped, function(dt)
+            if not wmCard or not wmCard.Visible then return end
+            local now = os.clock()
+            if Config.UI_NeonGlow == true and wmNeonGrad.Enabled then
+                wmNeonGrad.Rotation = (now * 115) % 360
+            end
+            fpsFrames = fpsFrames + 1
+            fpsAccum = fpsAccum + (type(dt) == "number" and dt or 0.016)
+            if fpsAccum >= 0.30 then
+                local fps = math.clamp(math.floor((fpsFrames / fpsAccum) + 0.5), 1, 999)
+                wmFps.Text = tostring(fps) .. " fps"
+                fpsFrames, fpsAccum = 0, 0
+            end
+            if (now - lastPingClk) >= 0.40 then
+                lastPingClk = now
+                local ms = 0
+                local okP, vP = pcall(function()
+                    return StatsSvc.Network.ServerStatsItem["Data Ping"]:GetValue()
+                end)
+                if okP and type(vP) == "number" and vP == vP then
+                    ms = math.floor(vP + 0.5)
+                elseif LocalPlayer then
+                    local okN, vN = pcall(LocalPlayer.GetNetworkPing, LocalPlayer)
+                    if okN and type(vN) == "number" then ms = math.floor(vN * 1000 + 0.5) end
+                end
+                ms = math.max(0, ms)
+                wmPing.Text = tostring(ms) .. " ms"
+                if ms < 80 then
+                    wmPingDot.BackgroundColor3 = Color3.fromRGB(70, 230, 140)
+                elseif ms < 150 then
+                    wmPingDot.BackgroundColor3 = Color3.fromRGB(245, 190, 82)
+                else
+                    wmPingDot.BackgroundColor3 = Color3.fromRGB(245, 72, 92)
+                end
+                local isStr = (Config.StreamerMode == true)
+                local wantName = isStr and "Streamer" or ((LocalPlayer and (LocalPlayer.DisplayName or LocalPlayer.Name)) or "Player")
+                if wmName.Text ~= wantName then wmName.Text = wantName end
+            end
+        end)
+    end
 
     local TabScroll = Instance.new("ScrollingFrame")
     TabScroll.Name = "TabScroll"
@@ -3055,6 +3497,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Lobby"] = "ล็อบบี้",
         ["Killer Reveal Popup"] = "แจ้งเตือนฆาตกรหน้าล็อบบี้",
         ["Custom Theme"] = "ธีมเมนู (Custom Theme)",
+        ["Neon Glow"] = "ไฟนีออนวิ่งรอบกรอบและชื่อ",
         ["Theme Preset"] = "ธีมสำเร็จรูป",
         ["Background"] = "สีพื้นหลังเมนู",
         ["Sidebar"] = "สีแถบด้านซ้าย",
@@ -3254,6 +3697,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Show Keybinds List"] = "โชว์รายการคีย์ลัด",
         ["Streamer Mode"] = "โหมดสตรีมเมอร์",
         ["Spectator List"] = "รายชื่อคนดูจอ",
+        ["Watermark (FPS & Ping)"] = "กรอบแคปซูล (FPS & Ping)",
         ["Hit Log"] = "แจ้งเตือนการตี",
         ["Auto Save Config"] = "เซฟคอนฟิกอัตโนมัติ",
         ["Autoload mode"] = "โหลดคอนฟิกอัตโนมัติ",
@@ -4875,18 +5319,30 @@ local function CreateNexaraCustomUI(ctx)
         local titleText = mobCfg.title or mobCfg.key
         local orderIdx = tonumber(mobCfg.order) or (#(Theme._mobileButtons or {}) + 1)
 
+        local Wrap = Instance.new("CanvasGroup")
+        Wrap.Name = "MobileBtn_" .. mobCfg.key
+        Wrap.Size = UDim2.fromOffset(132, 34)
+        Wrap.BackgroundTransparency = 1
+        Wrap.GroupTransparency = 1
+        Wrap.BorderSizePixel = 0
+        Wrap.Visible = false
+        Wrap.ZIndex = 995
+        Wrap:SetAttribute("NexaraThIgnore", true)
+        Wrap.Parent = ScreenGui
+        local WrapScale = Instance.new("UIScale", Wrap)
+        WrapScale.Scale = 0.88
+
         local Btn = Instance.new("TextButton")
-        Btn.Name = "MobileBtn_" .. mobCfg.key
-        Btn.Size = UDim2.fromOffset(132, 34)
+        Btn.Name = "InnerBtn"
+        Btn.Size = UDim2.fromScale(1, 1)
         Btn.BackgroundColor3 = Theme.Sidebar
         Btn.BackgroundTransparency = 0.08
         Btn.BorderSizePixel = 0
         Btn.Text = ""
         Btn.AutoButtonColor = false
         Btn.Active = true
-        Btn.Visible = false
         Btn.ZIndex = 995
-        Btn.Parent = ScreenGui
+        Btn.Parent = Wrap
 
         local Corner = Instance.new("UICorner")
         Corner.CornerRadius = UDim.new(0, 10)
@@ -4958,7 +5414,7 @@ local function CreateNexaraCustomUI(ctx)
             local defY = math.clamp(96 + (orderIdx - 1) * 42, 48, math.max(48, bounds.Y - bh - 12))
             local px = math.clamp(sx or defX, 4, math.max(4, bounds.X - bw - 4))
             local py = math.clamp(sy or defY, 4, math.max(4, bounds.Y - bh - 4))
-            Btn.Position = UDim2.fromOffset(math.floor(px + 0.5), math.floor(py + 0.5))
+            Wrap.Position = UDim2.fromOffset(math.floor(px + 0.5), math.floor(py + 0.5))
         end
 
         local function syncState()
@@ -4975,14 +5431,41 @@ local function CreateNexaraCustomUI(ctx)
             StateLbl.TextColor3 = active and getContrastText(Theme.Accent) or Theme.TextMuted
         end
 
+        local visToken = 0
+        local visTarget = false
+        local visTweens = {}
         local function syncVisibility()
-            if not (Btn and Btn.Parent) then return end
+            if not (Wrap and Wrap.Parent) then return end
             local show = Theme._isMobilePlatform() and (Config[openKey] == true)
             if show then
                 applyClampPos()
                 syncState()
             end
-            Btn.Visible = show
+            if show == visTarget and Wrap.Visible == show then return end
+            visTarget = show
+            visToken = visToken + 1
+            local myTok = visToken
+            for _, tw in ipairs(visTweens) do pcall(function() tw:Cancel() end) end
+            table.clear(visTweens)
+            if show then
+                Wrap.Visible = true
+                if Wrap.GroupTransparency >= 0.95 then WrapScale.Scale = 0.88 end
+                local t1 = TweenService:Create(Wrap, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { GroupTransparency = 0 })
+                local t2 = TweenService:Create(WrapScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
+                table.insert(visTweens, t1); table.insert(visTweens, t2)
+                t1:Play(); t2:Play()
+            else
+                if not Wrap.Visible then Wrap.GroupTransparency = 1; WrapScale.Scale = 0.88; return end
+                local t1 = TweenService:Create(Wrap, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 })
+                local t2 = TweenService:Create(WrapScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.88 })
+                table.insert(visTweens, t1); table.insert(visTweens, t2)
+                t1:Play(); t2:Play()
+                task.delay(0.19, function()
+                    if visToken == myTok and not visTarget and Wrap and Wrap.Parent then
+                        Wrap.Visible = false
+                    end
+                end)
+            end
         end
 
         Theme.HookAccent(function()
@@ -5002,7 +5485,7 @@ local function CreateNexaraCustomUI(ctx)
             dragging = false
             dragInput = nil
             if moved then
-                local pos = Btn.AbsolutePosition
+                local pos = Wrap.AbsolutePosition
                 Config[xKey] = math.floor(pos.X + 0.5)
                 Config[yKey] = math.floor(pos.Y + 0.5)
                 ConfigSys.ScheduleAutoSave()
@@ -5022,7 +5505,7 @@ local function CreateNexaraCustomUI(ctx)
                 dragMoved = false
                 dragInput = input
                 dragStart = input.Position
-                local abs = Btn.AbsolutePosition
+                local abs = Wrap.AbsolutePosition
                 startX, startY = abs.X, abs.Y
                 input.Changed:Connect(function()
                     if input ~= dragInput then return end
@@ -5050,10 +5533,10 @@ local function CreateNexaraCustomUI(ctx)
             end
             if dragMoved then
                 local bounds = getBoundsSize()
-                local bw, bh = Btn.AbsoluteSize.X, Btn.AbsoluteSize.Y
+                local bw, bh = Wrap.AbsoluteSize.X, Wrap.AbsoluteSize.Y
                 local nx = math.clamp(math.floor(startX + delta.X + 0.5), 4, math.max(4, math.floor(bounds.X - bw - 4)))
                 local ny = math.clamp(math.floor(startY + delta.Y + 0.5), 4, math.max(4, math.floor(bounds.Y - bh - 4)))
-                Btn.Position = UDim2.fromOffset(nx, ny)
+                Wrap.Position = UDim2.fromOffset(nx, ny)
             end
         end)
 
@@ -5068,7 +5551,7 @@ local function CreateNexaraCustomUI(ctx)
         end)
 
         local entry = {
-            Button = Btn,
+            Button = Wrap,
             SyncState = syncState,
             SyncVisibility = syncVisibility,
             isOpen = function() return Config[openKey] == true end,
@@ -11826,10 +12309,10 @@ local function CreateNexaraCustomUI(ctx)
     W.platform = MenuMod:AddSegmented("Platform Mode", { "PC", "Mobile" }, curPlatformIdx, function(mode)
         UIState.UserSetPlatform = true
         Config.PlatformMode = mode
-        if mode == "Mobile" then
-            MobileToggleBtn.Visible = true
+        if Theme._setMobileToggleVisible then
+            Theme._setMobileToggleVisible(mode == "Mobile")
         else
-            MobileToggleBtn.Visible = false
+            MobileToggleBtn.Visible = (mode == "Mobile")
         end
         UpdateResponsiveScale()
         if Theme._closeAllFlyouts then pcall(Theme._closeAllFlyouts) end
@@ -11872,6 +12355,11 @@ local function CreateNexaraCustomUI(ctx)
         elseif _G.Nexara_SetSpectatorListVisible then
             pcall(_G.Nexara_SetSpectatorListVisible, v == true)
         end
+    end)
+
+    W.watermark = MenuMod:AddCheckbox("Watermark (FPS & Ping)", Config.ShowWatermark == true, nil, function(v)
+        Config.ShowWatermark = (v == true)
+        if Theme.SetWatermarkVisible then pcall(Theme.SetWatermarkVisible, v == true) end
     end)
 
     local CombatLogsMod = WindowObj:CreateModule("Settings", "Right", "Hit Logs", "")
@@ -11939,6 +12427,11 @@ local function CreateNexaraCustomUI(ctx)
         Config.UI_BgImageOpacity = v
         if Theme.ApplyCustomTheme then pcall(Theme.ApplyCustomTheme) end
     end)
+    W.thNeon = ThemeMod:AddCheckbox("Neon Glow", Config.UI_NeonGlow == true, nil, function(v)
+        Config.UI_NeonGlow = v
+        if Theme._syncNeonGlow then pcall(Theme._syncNeonGlow) end
+        if Theme._syncWatermarkTheme then pcall(Theme._syncWatermarkTheme) end
+    end)
     ThemeMod:AddButton("Reset Theme", function()
         if Theme.ResetCustomTheme then pcall(Theme.ResetCustomTheme) end
     end)
@@ -11954,6 +12447,8 @@ local function CreateNexaraCustomUI(ctx)
         if W.thTrans then W.thTrans.Set(math.clamp(math.floor(tonumber(Config.UI_Transparency) or 0), 0, 45), true) end
         if W.thBgImg then W.thBgImg.Set(tostring(Config.UI_BgImage or "")) end
         if W.thBgOp then W.thBgOp.Set(math.clamp(math.floor(tonumber(Config.UI_BgImageOpacity) or 35), 0, 100), true) end
+        if W.thNeon then W.thNeon.Set(Config.UI_NeonGlow == true, true) end
+        if Theme._syncNeonGlow then pcall(Theme._syncNeonGlow) end
     end
 
     ConfigSys.UpdateStatusLabel = function()
@@ -11986,6 +12481,8 @@ local function CreateNexaraCustomUI(ctx)
         W.showKb.Set(Config.ShowKeybindsList ~= false, true)
         W.streamer.Set(Config.StreamerMode == true, true)
         if W.specList then W.specList.Set(Config.ShowSpectatorList == true, true) end
+        if W.watermark then W.watermark.Set(Config.ShowWatermark == true, true) end
+        if Theme.SetWatermarkVisible then pcall(Theme.SetWatermarkVisible, Config.ShowWatermark == true) end
         W.hitLog.Set(Config.HitLog == true, true)
         if Theme._syncThemeWidgets then pcall(Theme._syncThemeWidgets) end
         if Theme.ApplyCustomTheme then pcall(Theme.ApplyCustomTheme) end
@@ -12359,6 +12856,9 @@ local function CreateNexaraCustomUI(ctx)
             pcall(Theme.ApplyCustomTheme)
             if Theme._syncThemeWidgets then pcall(Theme._syncThemeWidgets) end
         end
+        if Config.ShowWatermark == true and Theme.SetWatermarkVisible then
+            pcall(Theme.SetWatermarkVisible, true)
+        end
         Config.UI_Language = "EN"
         local espTab = AccordionTabs["Player ESP"]
         if espTab then
@@ -12462,10 +12962,10 @@ local function CreateNexaraCustomUI(ctx)
         if UIState.SyncPlatformBtn then
             UIState.SyncPlatformBtn((Config.PlatformMode == "Mobile") and "Mobile" or "PC")
         end
-        if Config.PlatformMode == "Mobile" then
-            MobileToggleBtn.Visible = true
+        if Theme._setMobileToggleVisible then
+            Theme._setMobileToggleVisible(Config.PlatformMode == "Mobile")
         else
-            MobileToggleBtn.Visible = false
+            MobileToggleBtn.Visible = (Config.PlatformMode == "Mobile")
         end
         UpdateResponsiveScale()
         if Theme._syncMobileButtons then pcall(Theme._syncMobileButtons) end
@@ -12522,7 +13022,7 @@ local function CreateNexaraCustomUI(ctx)
         UIState.Visible = false
         WindowObj.Visible = false
         if UIState.Touch or Config.PlatformMode == "Mobile" then
-            MobileToggleBtn.Visible = true
+            if Theme._setMobileToggleVisible then Theme._setMobileToggleVisible(true) else MobileToggleBtn.Visible = true end
         end
     else
         UpdateResponsiveScale()
