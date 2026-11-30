@@ -2208,7 +2208,7 @@ local function CreateNexaraCustomUI(ctx)
     end
 
     -- ==================== CAPSULE WATERMARK (Name + FPS + Ping, Fade In/Out, Mobile/iOS Safe) ====================
-    do
+    ;(function()
         -- Use plain Frame on mobile/iOS to avoid extra Metal CanvasGroup render target overhead.
         local wmIsCanvas = (Theme._mainIsCanvas == true)
         local wmCard = Instance.new(wmIsCanvas and "CanvasGroup" or "Frame")
@@ -2579,7 +2579,7 @@ local function CreateNexaraCustomUI(ctx)
                 if wmName.Text ~= wantName then wmName.Text = wantName end
             end
         end)
-    end
+    end)()
 
     local TabScroll = Instance.new("ScrollingFrame")
     TabScroll.Name = "TabScroll"
