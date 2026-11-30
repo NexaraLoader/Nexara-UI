@@ -1497,7 +1497,7 @@ local function CreateNexaraCustomUI(ctx)
     InnerCorner.Parent = InnerContainer
 
     -- ==================== CUSTOM THEME ENGINE (Presets + Live Color Swap + Glass + Wallpaper) ====================
-    do
+    ;(function()
         local bgImg = Instance.new("ImageLabel")
         bgImg.Name = "Nexara_ThemeBgImage"
         bgImg.Size = UDim2.fromScale(1, 1)
@@ -1846,7 +1846,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.UI_NeonGlow = false
             Theme.ApplyThemePreset("Nexara Dark")
         end
-    end
+    end)()
 
     local dragging, dragInput, dragStart, startPos
     MainFrame.InputBegan:Connect(function(input)
@@ -2113,7 +2113,7 @@ local function CreateNexaraCustomUI(ctx)
     LogoBadgeCorner.Parent = LogoBadge
 
     -- Optional animated neon light sweep around MainFrame border and across NEXARA title
-    do
+    ;(function()
         local MainNeonGrad = Instance.new("UIGradient")
         MainNeonGrad.Name = "Nexara_MainNeonGrad"
         MainNeonGrad.Enabled = false
@@ -2205,7 +2205,7 @@ local function CreateNexaraCustomUI(ctx)
             LogoNeonStroke.Transparency = 0.46 + 0.24 * (1 - pulse)
             BadgeNeonStroke.Transparency = 0.22 + 0.36 * (1 - pulse)
         end)
-    end
+    end)()
 
     -- ==================== CAPSULE WATERMARK (Name + FPS + Ping, Fade In/Out, Mobile/iOS Safe) ====================
     ;(function()
@@ -2680,7 +2680,7 @@ local function CreateNexaraCustomUI(ctx)
 
     -- Neverlose-style TopBar Config Pill & Share/Import Popover (100% Lucide icons, zero emojis)
     local ConfigPill = Instance.new("Frame")
-    do
+    ;(function()
     ConfigPill.Name = "Nexara_ConfigPill"
     ConfigPill.Size = UDim2.fromOffset(162, 32)
     ConfigPill.Position = UDim2.new(0, 332, 0.5, -16)
@@ -3512,9 +3512,9 @@ local function CreateNexaraCustomUI(ctx)
             end
         end
     end)
-    end
+    end)()
 
-    do
+    ;(function()
     local LangBtn = Instance.new("TextButton")
     LangBtn.Name = "Nexara_LangBtn"
     LangBtn.Text = (Config.UI_Language == "TH") and "TH" or "EN"
@@ -3886,7 +3886,7 @@ local function CreateNexaraCustomUI(ctx)
     LangBtn.MouseButton1Click:Connect(function()
         ApplyLanguage((Config.UI_Language == "TH") and "EN" or "TH")
     end)
-    end
+    end)()
 
     local SettingsBtn = Instance.new("TextButton")
     SettingsBtn.Text = ""
@@ -4021,7 +4021,7 @@ local function CreateNexaraCustomUI(ctx)
     Theme._mobileButtons = Theme._mobileButtons or {}
     Theme._openUIPill = {}
 
-    do
+    ;(function()
     local ColorFlyout
     local BigPicker
     local SliderFlyout
@@ -6253,7 +6253,7 @@ local function CreateNexaraCustomUI(ctx)
             end
         end
     end)
-    end
+    end)()
 
     local AccordionTabs = {}
     local Pages = {}
