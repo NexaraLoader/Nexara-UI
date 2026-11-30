@@ -1309,6 +1309,9 @@ local function CreateNexaraCustomUI(ctx)
         if Theme and Theme._syncMobileButtons then
             Theme._syncMobileButtons()
         end
+        if Theme and Theme._syncWatermarkLayout then
+            pcall(Theme._syncWatermarkLayout)
+        end
     end
 
     if workspace.CurrentCamera then
@@ -1361,22 +1364,29 @@ local function CreateNexaraCustomUI(ctx)
             pcall(function()
                 MainFrame.Position = openStartPos
                 MainScale.Scale = curBaseScale * 0.90
-                if Theme._mainIsCanvas then MainFrame.GroupTransparency = 1 end
+                if Theme._mainIsCanvas then
+                    MainFrame.GroupTransparency = 1
+                elseif MainStroke then
+                    MainStroke.Transparency = 1
+                end
                 MainFrame.Visible = true
             end)
 
             local openProps = Theme._mainIsCanvas and { Position = openTargetPos, GroupTransparency = 0 } or { Position = openTargetPos }
-            local okTw, tOpen, sOpen = pcall(function()
+            local okTw, tOpen, sOpen, bOpen = pcall(function()
                 return TweenService:Create(MainFrame, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), openProps),
                     TweenService:Create(MainScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
                         Scale = curBaseScale
-                    })
+                    }),
+                    (not Theme._mainIsCanvas and MainStroke) and TweenService:Create(MainStroke, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Transparency = 0 }) or nil
             end)
             if okTw and tOpen and sOpen then
                 table.insert(UIState.Tweens, tOpen)
                 table.insert(UIState.Tweens, sOpen)
+                if bOpen then table.insert(UIState.Tweens, bOpen) end
                 tOpen:Play()
                 sOpen:Play()
+                if bOpen then bOpen:Play() end
                 task.delay(0.24, function()
                     SafeMainAccess()
                     if myToken ~= UIState.Token then return end
@@ -1384,7 +1394,11 @@ local function CreateNexaraCustomUI(ctx)
                     pcall(function()
                         MainFrame.Position = openTargetPos
                         MainScale.Scale = UIState.BaseScale or curBaseScale
-                        if Theme._mainIsCanvas then MainFrame.GroupTransparency = 0 end
+                        if Theme._mainIsCanvas then
+                            MainFrame.GroupTransparency = 0
+                        elseif MainStroke then
+                            MainStroke.Transparency = 0
+                        end
                     end)
                     Theme._refreshScaledLayouts()
                 end)
@@ -1393,7 +1407,11 @@ local function CreateNexaraCustomUI(ctx)
                 pcall(function()
                     MainFrame.Position = openTargetPos
                     MainScale.Scale = UIState.BaseScale or curBaseScale
-                    if Theme._mainIsCanvas then MainFrame.GroupTransparency = 0 end
+                    if Theme._mainIsCanvas then
+                        MainFrame.GroupTransparency = 0
+                    elseif MainStroke then
+                        MainStroke.Transparency = 0
+                    end
                     MainFrame.Visible = true
                 end)
                 Theme._refreshScaledLayouts()
@@ -1410,7 +1428,10 @@ local function CreateNexaraCustomUI(ctx)
                 if myToken ~= UIState.Token then return end
                 if not UIState.Visible then
                     if Theme._closeAllFlyouts then pcall(Theme._closeAllFlyouts, false, true) end
-                    pcall(function() MainFrame.Visible = false end)
+                    pcall(function()
+                        MainFrame.Visible = false
+                        if not Theme._mainIsCanvas and MainStroke then MainStroke.Transparency = 0 end
+                    end)
                 end
                 UIState.Animating = false
                 -- Never trap touch users without an on-screen reopen button.
@@ -1422,17 +1443,20 @@ local function CreateNexaraCustomUI(ctx)
             end
 
             local closeProps = Theme._mainIsCanvas and { Position = closeTargetPos, GroupTransparency = 1 } or { Position = closeTargetPos }
-            local okTw, tClose, sClose = pcall(function()
+            local okTw, tClose, sClose, bClose = pcall(function()
                 return TweenService:Create(MainFrame, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), closeProps),
                     TweenService:Create(MainScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
                         Scale = curBaseScale * 0.90
-                    })
+                    }),
+                    (not Theme._mainIsCanvas and MainStroke) and TweenService:Create(MainStroke, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }) or nil
             end)
             if okTw and tClose and sClose then
                 table.insert(UIState.Tweens, tClose)
                 table.insert(UIState.Tweens, sClose)
+                if bClose then table.insert(UIState.Tweens, bClose) end
                 tClose:Play()
                 sClose:Play()
+                if bClose then bClose:Play() end
                 task.delay(0.18, finishClose)
             else
                 finishClose()
@@ -2183,20 +2207,35 @@ local function CreateNexaraCustomUI(ctx)
         end)
     end
 
-    -- ==================== CAPSULE WATERMARK (Icon + Name + FPS + Ping, Fade In/Out) ====================
+    -- ==================== CAPSULE WATERMARK (Name + FPS + Ping, Fade In/Out, Mobile/iOS Safe) ====================
     do
-        local wmCard = Instance.new("CanvasGroup")
+        -- Use plain Frame on mobile/iOS to avoid extra Metal CanvasGroup render target overhead.
+        local wmIsCanvas = (Theme._mainIsCanvas == true)
+        local wmCard = Instance.new(wmIsCanvas and "CanvasGroup" or "Frame")
         wmCard.Name = "Nexara_Watermark"
         wmCard.AutomaticSize = Enum.AutomaticSize.X
         wmCard.Size = UDim2.fromOffset(0, 30)
+        local function getWmBaseScale()
+            return (Config.PlatformMode == "Mobile" or not wmIsCanvas) and 0.86 or 1.0
+        end
+        local function clampWmPos(x, y)
+            local b = Theme._getGuiBounds()
+            local w = math.max(wmCard.AbsoluteSize.X, 180)
+            local h = math.max(wmCard.AbsoluteSize.Y, 28)
+            return math.clamp(math.floor(x + 0.5), 4, math.max(4, math.floor(b.X - w - 4))),
+                math.clamp(math.floor(y + 0.5), 4, math.max(4, math.floor(b.Y - h - 4)))
+        end
         if tonumber(Config.WatermarkPosX) and tonumber(Config.WatermarkPosY) then
-            wmCard.Position = UDim2.fromOffset(Config.WatermarkPosX, Config.WatermarkPosY)
+            local cx, cy = clampWmPos(Config.WatermarkPosX, Config.WatermarkPosY)
+            wmCard.Position = UDim2.fromOffset(cx, cy)
         else
-            wmCard.Position = UDim2.new(0, 18, 0, 62)
+            -- Offset right on mobile/iOS so landscape notch / Dynamic Island never clips the capsule.
+            local isMobInit = (Config.PlatformMode == "Mobile") or (not wmIsCanvas)
+            wmCard.Position = isMobInit and UDim2.new(0, 68, 0, 12) or UDim2.new(0, 18, 0, 62)
         end
         wmCard.BackgroundColor3 = Theme.Sidebar
-        wmCard.BackgroundTransparency = 0.14
-        wmCard.GroupTransparency = 1
+        wmCard.BackgroundTransparency = wmIsCanvas and 0.14 or 1
+        if wmIsCanvas then wmCard.GroupTransparency = 1 end
         wmCard.BorderSizePixel = 0
         wmCard.Active = true
         wmCard.Visible = false
@@ -2206,11 +2245,12 @@ local function CreateNexaraCustomUI(ctx)
         Instance.new("UICorner", wmCard).CornerRadius = UDim.new(1, 0)
 
         local wmScale = Instance.new("UIScale", wmCard)
-        wmScale.Scale = 0.92
+        wmScale.Scale = getWmBaseScale() * 0.90
 
         local wmStroke = Instance.new("UIStroke", wmCard)
         wmStroke.Color = Theme.CardStroke
         wmStroke.Thickness = 1
+        wmStroke.Transparency = wmIsCanvas and 0 or 1
         wmStroke:SetAttribute("NexaraThIgnore", true)
 
         local wmNeonGrad = Instance.new("UIGradient", wmStroke)
@@ -2237,6 +2277,7 @@ local function CreateNexaraCustomUI(ctx)
         wmBrand.Font = Enum.Font.GothamBold
         wmBrand.TextSize = 11.5
         wmBrand.TextColor3 = Theme.Accent
+        wmBrand.TextTransparency = wmIsCanvas and 0 or 1
         wmBrand.Text = "NEXARA"
         wmBrand:SetAttribute("NexaraThIgnore", true)
 
@@ -2245,7 +2286,7 @@ local function CreateNexaraCustomUI(ctx)
             s.LayoutOrder = order
             s.Size = UDim2.fromOffset(1, 12)
             s.BackgroundColor3 = Theme.CardStroke
-            s.BackgroundTransparency = 0.35
+            s.BackgroundTransparency = wmIsCanvas and 0.35 or 1
             s.BorderSizePixel = 0
             s:SetAttribute("NexaraThIgnore", true)
             return s
@@ -2261,6 +2302,7 @@ local function CreateNexaraCustomUI(ctx)
         wmName.Font = Enum.Font.GothamMedium
         wmName.TextSize = 11
         wmName.TextColor3 = Theme.Text
+        wmName.TextTransparency = wmIsCanvas and 0 or 1
         wmName.Text = (LocalPlayer and (LocalPlayer.DisplayName or LocalPlayer.Name)) or "Player"
         wmName:SetAttribute("NexaraThIgnore", true)
 
@@ -2275,6 +2317,7 @@ local function CreateNexaraCustomUI(ctx)
         wmFps.Font = Enum.Font.GothamMedium
         wmFps.TextSize = 11
         wmFps.TextColor3 = Theme.TextDim
+        wmFps.TextTransparency = wmIsCanvas and 0 or 1
         wmFps.Text = "60 fps"
         wmFps:SetAttribute("NexaraThIgnore", true)
 
@@ -2294,6 +2337,7 @@ local function CreateNexaraCustomUI(ctx)
         local wmPingDot = Instance.new("Frame", pingWrap)
         wmPingDot.Size = UDim2.fromOffset(6, 6)
         wmPingDot.BackgroundColor3 = Color3.fromRGB(70, 230, 140)
+        wmPingDot.BackgroundTransparency = wmIsCanvas and 0 or 1
         wmPingDot.BorderSizePixel = 0
         wmPingDot:SetAttribute("NexaraThIgnore", true)
         Instance.new("UICorner", wmPingDot).CornerRadius = UDim.new(1, 0)
@@ -2306,36 +2350,59 @@ local function CreateNexaraCustomUI(ctx)
         wmPing.Font = Enum.Font.GothamMedium
         wmPing.TextSize = 11
         wmPing.TextColor3 = Theme.Text
+        wmPing.TextTransparency = wmIsCanvas and 0 or 1
         wmPing.Text = "0 ms"
         wmPing:SetAttribute("NexaraThIgnore", true)
 
-        -- Drag support
-        local wmDrag, wmDragInp, wmDragStart, wmStartPos = false, nil, nil, nil
+        -- Drag support (Mouse + iOS/Android Touch with bounds clamp)
+        local wmDrag, wmDragInp, wmDragStart, wmStartX, wmStartY = false, nil, nil, 0, 0
+        local function endWmDrag()
+            if not wmDrag then return end
+            wmDrag = false
+            wmDragInp = nil
+            Config.WatermarkPosX = wmCard.Position.X.Offset
+            Config.WatermarkPosY = wmCard.Position.Y.Offset
+        end
         wmCard.InputBegan:Connect(function(inp)
             if Config.LockGUI then return end
             if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
                 wmDrag = true
+                wmDragInp = (inp.UserInputType == Enum.UserInputType.Touch) and inp or nil
                 wmDragStart = inp.Position
-                wmStartPos = wmCard.Position
+                local lx, ly = Theme._toGuiLocal(wmCard.AbsolutePosition.X, wmCard.AbsolutePosition.Y)
+                wmStartX, wmStartY = lx, ly
                 inp.Changed:Connect(function()
-                    if inp.UserInputState == Enum.UserInputState.End then
-                        wmDrag = false
-                        Config.WatermarkPosX = wmCard.Position.X.Offset
-                        Config.WatermarkPosY = wmCard.Position.Y.Offset
+                    if inp.UserInputState == Enum.UserInputState.End or inp.UserInputState == Enum.UserInputState.Cancel then
+                        endWmDrag()
                     end
                 end)
             end
         end)
         wmCard.InputChanged:Connect(function(inp)
-            if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
+            if inp.UserInputType == Enum.UserInputType.MouseMovement then
                 wmDragInp = inp
             end
         end)
         ConnectUI(UserInputService.InputChanged, function(inp)
-            if wmDrag and inp == wmDragInp and wmCard and wmCard.Parent then
-                local d = inp.Position - wmDragStart
-                wmCard.Position = UDim2.new(wmStartPos.X.Scale, wmStartPos.X.Offset + d.X, wmStartPos.Y.Scale, wmStartPos.Y.Offset + d.Y)
+            if not wmDrag or not (wmCard and wmCard.Parent) then return end
+            local isTouch = (inp.UserInputType == Enum.UserInputType.Touch)
+            if isTouch then
+                if inp ~= wmDragInp then return end
+            elseif inp.UserInputType ~= Enum.UserInputType.MouseMovement then
+                return
             end
+            local d = inp.Position - wmDragStart
+            local cx, cy = clampWmPos(wmStartX + d.X, wmStartY + d.Y)
+            wmCard.Position = UDim2.fromOffset(cx, cy)
+        end)
+        ConnectUI(UserInputService.InputEnded, function(inp)
+            if not wmDrag then return end
+            if inp.UserInputType == Enum.UserInputType.Touch then
+                if wmDragInp and inp ~= wmDragInp then return end
+            elseif inp.UserInputType ~= Enum.UserInputType.MouseButton1 then
+                return
+            end
+            endWmDrag()
         end)
 
         local function syncWmTheme()
@@ -2373,6 +2440,56 @@ local function CreateNexaraCustomUI(ctx)
         local wmToken = 0
         local wmVisibleTarget = false
         local wmTweens = {}
+        local wmSeps = { sep1, sep2, sep3 }
+        local wmLbls = { wmBrand, wmName, wmFps, wmPing }
+        local function applyWmFade(hide, twInfo)
+            if wmIsCanvas then
+                local goal = hide and 1 or 0
+                if twInfo then
+                    local t = TweenService:Create(wmCard, twInfo, { GroupTransparency = goal })
+                    table.insert(wmTweens, t); t:Play()
+                else
+                    wmCard.GroupTransparency = goal
+                end
+            else
+                local bgG = hide and 1 or 0.14
+                local sepG = hide and 1 or 0.35
+                local fgG = hide and 1 or 0
+                if twInfo then
+                    local function tw(obj, props)
+                        local t = TweenService:Create(obj, twInfo, props)
+                        table.insert(wmTweens, t); t:Play()
+                    end
+                    tw(wmCard, { BackgroundTransparency = bgG })
+                    tw(wmStroke, { Transparency = fgG })
+                    tw(wmPingDot, { BackgroundTransparency = fgG })
+                    for _, sp in ipairs(wmSeps) do tw(sp, { BackgroundTransparency = sepG }) end
+                    for _, lb in ipairs(wmLbls) do tw(lb, { TextTransparency = fgG }) end
+                else
+                    wmCard.BackgroundTransparency = bgG
+                    wmStroke.Transparency = fgG
+                    wmPingDot.BackgroundTransparency = fgG
+                    for _, sp in ipairs(wmSeps) do sp.BackgroundTransparency = sepG end
+                    for _, lb in ipairs(wmLbls) do lb.TextTransparency = fgG end
+                end
+            end
+        end
+
+        function Theme._syncWatermarkLayout()
+            if not (wmCard and wmCard.Parent) then return end
+            local baseSc = getWmBaseScale()
+            if wmVisibleTarget and wmCard.Visible then
+                wmScale.Scale = baseSc
+            end
+            if tonumber(Config.WatermarkPosX) and tonumber(Config.WatermarkPosY) then
+                local cx, cy = clampWmPos(Config.WatermarkPosX, Config.WatermarkPosY)
+                wmCard.Position = UDim2.fromOffset(cx, cy)
+            else
+                local isMob = (Config.PlatformMode == "Mobile") or (not wmIsCanvas)
+                wmCard.Position = isMob and UDim2.new(0, 68, 0, 12) or UDim2.new(0, 18, 0, 62)
+            end
+        end
+
         function Theme.SetWatermarkVisible(show, instant)
             local want = (show == true)
             if want == wmVisibleTarget and not instant and wmCard.Visible == want then
@@ -2385,28 +2502,31 @@ local function CreateNexaraCustomUI(ctx)
             for _, tw in ipairs(wmTweens) do pcall(function() tw:Cancel() end) end
             table.clear(wmTweens)
             syncWmTheme()
+            local baseSc = getWmBaseScale()
             if want then
+                Theme._syncWatermarkLayout()
                 wmCard.Visible = true
                 if instant then
-                    wmCard.GroupTransparency = 0
-                    wmScale.Scale = 1.0
+                    applyWmFade(false, nil)
+                    wmScale.Scale = baseSc
                 else
-                    if wmCard.GroupTransparency >= 0.95 then wmScale.Scale = 0.90 end
-                    local t1 = TweenService:Create(wmCard, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { GroupTransparency = 0 })
-                    local t2 = TweenService:Create(wmScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
-                    table.insert(wmTweens, t1); table.insert(wmTweens, t2)
-                    t1:Play(); t2:Play()
+                    local curAlpha = wmIsCanvas and wmCard.GroupTransparency or wmCard.BackgroundTransparency
+                    if curAlpha >= 0.95 then wmScale.Scale = baseSc * 0.90 end
+                    applyWmFade(false, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out))
+                    local t2 = TweenService:Create(wmScale, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = baseSc })
+                    table.insert(wmTweens, t2)
+                    t2:Play()
                 end
             else
                 if instant or not wmCard.Visible then
-                    wmCard.GroupTransparency = 1
-                    wmScale.Scale = 0.90
+                    applyWmFade(true, nil)
+                    wmScale.Scale = baseSc * 0.90
                     wmCard.Visible = false
                 else
-                    local t1 = TweenService:Create(wmCard, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 })
-                    local t2 = TweenService:Create(wmScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.90 })
-                    table.insert(wmTweens, t1); table.insert(wmTweens, t2)
-                    t1:Play(); t2:Play()
+                    applyWmFade(true, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In))
+                    local t2 = TweenService:Create(wmScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = baseSc * 0.90 })
+                    table.insert(wmTweens, t2)
+                    t2:Play()
                     task.delay(0.19, function()
                         if wmToken == myTok and not wmVisibleTarget and wmCard and wmCard.Parent then
                             wmCard.Visible = false
@@ -5319,30 +5439,22 @@ local function CreateNexaraCustomUI(ctx)
         local titleText = mobCfg.title or mobCfg.key
         local orderIdx = tonumber(mobCfg.order) or (#(Theme._mobileButtons or {}) + 1)
 
-        local Wrap = Instance.new("CanvasGroup")
-        Wrap.Name = "MobileBtn_" .. mobCfg.key
-        Wrap.Size = UDim2.fromOffset(132, 34)
-        Wrap.BackgroundTransparency = 1
-        Wrap.GroupTransparency = 1
-        Wrap.BorderSizePixel = 0
-        Wrap.Visible = false
-        Wrap.ZIndex = 995
-        Wrap:SetAttribute("NexaraThIgnore", true)
-        Wrap.Parent = ScreenGui
-        local WrapScale = Instance.new("UIScale", Wrap)
-        WrapScale.Scale = 0.88
-
+        -- Direct TextButton + UIScale (no CanvasGroup wrapper) avoids outer UIStroke clipping and iOS Metal render targets.
         local Btn = Instance.new("TextButton")
-        Btn.Name = "InnerBtn"
-        Btn.Size = UDim2.fromScale(1, 1)
+        Btn.Name = "MobileBtn_" .. mobCfg.key
+        Btn.Size = UDim2.fromOffset(132, 34)
         Btn.BackgroundColor3 = Theme.Sidebar
-        Btn.BackgroundTransparency = 0.08
+        Btn.BackgroundTransparency = 1
         Btn.BorderSizePixel = 0
         Btn.Text = ""
         Btn.AutoButtonColor = false
         Btn.Active = true
+        Btn.Visible = false
         Btn.ZIndex = 995
-        Btn.Parent = Wrap
+        Btn:SetAttribute("NexaraThIgnore", true)
+        Btn.Parent = ScreenGui
+        local BtnScale = Instance.new("UIScale", Btn)
+        BtnScale.Scale = 0.86
 
         local Corner = Instance.new("UICorner")
         Corner.CornerRadius = UDim.new(0, 10)
@@ -5351,7 +5463,7 @@ local function CreateNexaraCustomUI(ctx)
         local Stroke = Instance.new("UIStroke")
         Stroke.Color = Theme.FlyoutStroke
         Stroke.Thickness = 1.4
-        Stroke.Transparency = 0.2
+        Stroke.Transparency = 1
         Stroke.Parent = Btn
 
         local Dot = Instance.new("Frame")
@@ -5359,6 +5471,7 @@ local function CreateNexaraCustomUI(ctx)
         Dot.Size = UDim2.fromOffset(8, 8)
         Dot.Position = UDim2.new(0, 11, 0.5, -4)
         Dot.BackgroundColor3 = Theme.TextMuted
+        Dot.BackgroundTransparency = 1
         Dot.BorderSizePixel = 0
         Dot.ZIndex = 996
         Dot.Parent = Btn
@@ -5375,6 +5488,7 @@ local function CreateNexaraCustomUI(ctx)
         TitleLbl.Font = Enum.Font.GothamMedium
         TitleLbl.TextSize = 11.5
         TitleLbl.TextColor3 = Theme.TextDim
+        TitleLbl.TextTransparency = 1
         TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
         TitleLbl.TextTruncate = Enum.TextTruncate.AtEnd
         TitleLbl.ZIndex = 996
@@ -5385,12 +5499,13 @@ local function CreateNexaraCustomUI(ctx)
         StateLbl.Size = UDim2.fromOffset(28, 16)
         StateLbl.Position = UDim2.new(1, -35, 0.5, -8)
         StateLbl.BackgroundColor3 = Theme.Input
-        StateLbl.BackgroundTransparency = 0.25
+        StateLbl.BackgroundTransparency = 1
         StateLbl.BorderSizePixel = 0
         StateLbl.Text = "OFF"
         StateLbl.Font = Enum.Font.GothamBold
         StateLbl.TextSize = 9.5
         StateLbl.TextColor3 = Theme.TextMuted
+        StateLbl.TextTransparency = 1
         StateLbl.ZIndex = 996
         StateLbl.Parent = Btn
         local StateCorner = Instance.new("UICorner")
@@ -5414,55 +5529,79 @@ local function CreateNexaraCustomUI(ctx)
             local defY = math.clamp(96 + (orderIdx - 1) * 42, 48, math.max(48, bounds.Y - bh - 12))
             local px = math.clamp(sx or defX, 4, math.max(4, bounds.X - bw - 4))
             local py = math.clamp(sy or defY, 4, math.max(4, bounds.Y - bh - 4))
-            Wrap.Position = UDim2.fromOffset(math.floor(px + 0.5), math.floor(py + 0.5))
+            Btn.Position = UDim2.fromOffset(math.floor(px + 0.5), math.floor(py + 0.5))
         end
+
+        local visToken = 0
+        local visTarget = false
+        local visTweens = {}
 
         local function syncState()
             if not (Btn and Btn.Parent) then return end
             local active = (getStateFn() == true)
             Btn.BackgroundColor3 = active and Theme.Sidebar:Lerp(Theme.Accent, 0.14) or Theme.Sidebar
             Stroke.Color = active and Theme.Accent or Theme.FlyoutStroke
-            Stroke.Transparency = active and 0.08 or 0.25
             Dot.BackgroundColor3 = active and Theme.Accent or Theme.TextMuted
             TitleLbl.TextColor3 = active and Theme.Text or Theme.TextDim
             StateLbl.Text = active and "ON" or "OFF"
             StateLbl.BackgroundColor3 = active and Theme.Accent or Theme.Input
-            StateLbl.BackgroundTransparency = active and 0.12 or 0.25
             StateLbl.TextColor3 = active and getContrastText(Theme.Accent) or Theme.TextMuted
+            if visTarget and Btn.Visible and Btn.BackgroundTransparency < 0.5 then
+                Stroke.Transparency = active and 0.08 or 0.25
+                StateLbl.BackgroundTransparency = active and 0.12 or 0.25
+            end
         end
 
-        local visToken = 0
-        local visTarget = false
-        local visTweens = {}
         local function syncVisibility()
-            if not (Wrap and Wrap.Parent) then return end
+            if not (Btn and Btn.Parent) then return end
             local show = Theme._isMobilePlatform() and (Config[openKey] == true)
             if show then
                 applyClampPos()
                 syncState()
             end
-            if show == visTarget and Wrap.Visible == show then return end
+            if show == visTarget and Btn.Visible == show then return end
             visTarget = show
             visToken = visToken + 1
             local myTok = visToken
             for _, tw in ipairs(visTweens) do pcall(function() tw:Cancel() end) end
             table.clear(visTweens)
+            local function playTw(obj, ti, props)
+                local t = TweenService:Create(obj, ti, props)
+                table.insert(visTweens, t)
+                t:Play()
+            end
             if show then
-                Wrap.Visible = true
-                if Wrap.GroupTransparency >= 0.95 then WrapScale.Scale = 0.88 end
-                local t1 = TweenService:Create(Wrap, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { GroupTransparency = 0 })
-                local t2 = TweenService:Create(WrapScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
-                table.insert(visTweens, t1); table.insert(visTweens, t2)
-                t1:Play(); t2:Play()
+                local active = (getStateFn() == true)
+                Btn.Visible = true
+                if Btn.BackgroundTransparency >= 0.95 then BtnScale.Scale = 0.86 end
+                local ti = TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+                playTw(Btn, ti, { BackgroundTransparency = 0.08 })
+                playTw(Stroke, ti, { Transparency = active and 0.08 or 0.25 })
+                playTw(Dot, ti, { BackgroundTransparency = 0 })
+                playTw(TitleLbl, ti, { TextTransparency = 0 })
+                playTw(StateLbl, ti, { BackgroundTransparency = active and 0.12 or 0.25, TextTransparency = 0 })
+                playTw(BtnScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 })
             else
-                if not Wrap.Visible then Wrap.GroupTransparency = 1; WrapScale.Scale = 0.88; return end
-                local t1 = TweenService:Create(Wrap, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { GroupTransparency = 1 })
-                local t2 = TweenService:Create(WrapScale, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.88 })
-                table.insert(visTweens, t1); table.insert(visTweens, t2)
-                t1:Play(); t2:Play()
+                if not Btn.Visible then
+                    Btn.BackgroundTransparency = 1
+                    Stroke.Transparency = 1
+                    Dot.BackgroundTransparency = 1
+                    TitleLbl.TextTransparency = 1
+                    StateLbl.BackgroundTransparency = 1
+                    StateLbl.TextTransparency = 1
+                    BtnScale.Scale = 0.86
+                    return
+                end
+                local ti = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+                playTw(Btn, ti, { BackgroundTransparency = 1 })
+                playTw(Stroke, ti, { Transparency = 1 })
+                playTw(Dot, ti, { BackgroundTransparency = 1 })
+                playTw(TitleLbl, ti, { TextTransparency = 1 })
+                playTw(StateLbl, ti, { BackgroundTransparency = 1, TextTransparency = 1 })
+                playTw(BtnScale, ti, { Scale = 0.86 })
                 task.delay(0.19, function()
-                    if visToken == myTok and not visTarget and Wrap and Wrap.Parent then
-                        Wrap.Visible = false
+                    if visToken == myTok and not visTarget and Btn and Btn.Parent then
+                        Btn.Visible = false
                     end
                 end)
             end
@@ -5485,9 +5624,9 @@ local function CreateNexaraCustomUI(ctx)
             dragging = false
             dragInput = nil
             if moved then
-                local pos = Wrap.AbsolutePosition
-                Config[xKey] = math.floor(pos.X + 0.5)
-                Config[yKey] = math.floor(pos.Y + 0.5)
+                local lx, ly = Theme._toGuiLocal(Btn.AbsolutePosition.X, Btn.AbsolutePosition.Y)
+                Config[xKey] = math.floor(lx + 0.5)
+                Config[yKey] = math.floor(ly + 0.5)
                 ConfigSys.ScheduleAutoSave()
             elseif not wasCancel then
                 local now = os.clock()
@@ -5505,8 +5644,8 @@ local function CreateNexaraCustomUI(ctx)
                 dragMoved = false
                 dragInput = input
                 dragStart = input.Position
-                local abs = Wrap.AbsolutePosition
-                startX, startY = abs.X, abs.Y
+                local lx, ly = Theme._toGuiLocal(Btn.AbsolutePosition.X, Btn.AbsolutePosition.Y)
+                startX, startY = lx, ly
                 input.Changed:Connect(function()
                     if input ~= dragInput then return end
                     if input.UserInputState == Enum.UserInputState.End then
@@ -5533,10 +5672,10 @@ local function CreateNexaraCustomUI(ctx)
             end
             if dragMoved then
                 local bounds = getBoundsSize()
-                local bw, bh = Wrap.AbsoluteSize.X, Wrap.AbsoluteSize.Y
+                local bw, bh = Btn.AbsoluteSize.X, Btn.AbsoluteSize.Y
                 local nx = math.clamp(math.floor(startX + delta.X + 0.5), 4, math.max(4, math.floor(bounds.X - bw - 4)))
                 local ny = math.clamp(math.floor(startY + delta.Y + 0.5), 4, math.max(4, math.floor(bounds.Y - bh - 4)))
-                Wrap.Position = UDim2.fromOffset(nx, ny)
+                Btn.Position = UDim2.fromOffset(nx, ny)
             end
         end)
 
@@ -5551,7 +5690,7 @@ local function CreateNexaraCustomUI(ctx)
         end)
 
         local entry = {
-            Button = Wrap,
+            Button = Btn,
             SyncState = syncState,
             SyncVisibility = syncVisibility,
             isOpen = function() return Config[openKey] == true end,
