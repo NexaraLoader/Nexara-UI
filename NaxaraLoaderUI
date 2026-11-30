@@ -238,6 +238,70 @@ local function CreateNexaraCustomUI(ctx)
             ConfigSys.Restoring = false
             return loaded
         end
+        function ConfigSys.ResetAllConfigs()
+            ConfigSys.SaveToken = ConfigSys.SaveToken + 1
+            ConfigSys.PendingSave = false
+            ConfigSys.Restoring = true
+            local keepPlatform = Config.PlatformMode
+            pcall(function()
+                if ConfigSys.Defaults then
+                    for k, v in pairs(ConfigSys.Defaults) do
+                        Config[k] = CloneDefaultVal(v)
+                    end
+                end
+                Config.SelectedWorldPreset = nil
+                Config.UI_Language = "EN"
+                if keepPlatform == "Mobile" then Config.PlatformMode = "Mobile" end
+            end)
+            ConfigSys.NormalizeConfig()
+            for _, fn in ipairs(ConfigSys.SyncHandlers) do
+                pcall(fn)
+            end
+            if ConfigSys.ApplySideEffects then pcall(ConfigSys.ApplySideEffects) end
+            if ConfigSys.UpdateStatusLabel then pcall(ConfigSys.UpdateStatusLabel) end
+            ConfigSys.Restoring = false
+            ConfigSys.SaveProfile(ConfigSys.CurrentProfile or "Default")
+            return true
+        end
+        function ConfigSys.RenameProfile(oldName, rawNewName)
+            if type(oldName) ~= "string" or oldName == "" or oldName == "Default" then
+                return false, "Cannot rename Default"
+            end
+            local newName = tostring(rawNewName or ""):gsub("[^%w%-%_%s]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+            if newName == "" then return false, "Name cannot be empty" end
+            if newName == "Default" then return false, "Reserved name" end
+            if newName == oldName then return false, "Same name" end
+            local oldPath = ConfigSys.Folder .. "/" .. oldName .. ".json"
+            local newPath = ConfigSys.Folder .. "/" .. newName .. ".json"
+            if isfile and isfile(newPath) then return false, "Name already exists" end
+            local okW = false
+            pcall(function()
+                if makefolder and isfolder and not isfolder(ConfigSys.Folder) then
+                    makefolder(ConfigSys.Folder)
+                end
+                local content = nil
+                if readfile and isfile and isfile(oldPath) then
+                    content = readfile(oldPath)
+                elseif ConfigSys.CurrentProfile == oldName then
+                    content = HttpService:JSONEncode(ConfigSys.Serialize(Config))
+                end
+                if content and writefile then
+                    writefile(newPath, content)
+                    okW = (not isfile) or isfile(newPath)
+                    if okW and delfile and isfile and isfile(oldPath) then
+                        delfile(oldPath)
+                    end
+                end
+            end)
+            if not okW then return false, "Rename failed" end
+            if ConfigSys.CurrentProfile == oldName then
+                ConfigSys.CurrentProfile = newName
+            end
+            if ConfigSys.AutoloadProfile == oldName then
+                ConfigSys.AutoloadProfile = newName
+            end
+            return true, newName
+        end
         do
             local B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
             local B64_INV = {}
@@ -2196,9 +2260,13 @@ local function CreateNexaraCustomUI(ctx)
             if Theme._syncWatermarkTheme then pcall(Theme._syncWatermarkTheme) end
         end)
 
+        -- Cap neon gradient updates to 30Hz so MainFrame CanvasGroup doesn't re-rasterize 3,000+ descendants at 120+ FPS.
+        local lastNeonClk = 0
         ConnectUI(RunService.RenderStepped, function()
             if not Config.UI_NeonGlow or not MainFrame or not MainFrame.Visible then return end
             local t = os.clock()
+            if (t - lastNeonClk) < 0.033 then return end
+            lastNeonClk = t
             MainNeonGrad.Rotation = (t * 115) % 360
             LogoNeonGrad.Offset = Vector2.new(((t * 0.95) % 2.4) - 1.2, 0)
             local pulse = 0.5 + 0.5 * math.sin(t * 4.5)
@@ -2539,11 +2607,12 @@ local function CreateNexaraCustomUI(ctx)
         table.insert(Theme._accentHooks, syncWmTheme)
 
         local StatsSvc = game:GetService("Stats")
-        local fpsFrames, fpsAccum, lastPingClk = 0, 0, 0
+        local fpsFrames, fpsAccum, lastPingClk, lastWmNeonClk = 0, 0, 0, 0
         ConnectUI(RunService.RenderStepped, function(dt)
             if not wmCard or not wmCard.Visible then return end
             local now = os.clock()
-            if Config.UI_NeonGlow == true and wmNeonGrad.Enabled then
+            if Config.UI_NeonGlow == true and wmNeonGrad.Enabled and (now - lastWmNeonClk) >= 0.033 then
+                lastWmNeonClk = now
                 wmNeonGrad.Rotation = (now * 115) % 360
             end
             fpsFrames = fpsFrames + 1
@@ -2854,7 +2923,7 @@ local function CreateNexaraCustomUI(ctx)
     CfgCloudIc.Parent = CfgHead
     Theme.RegisterAccent(CfgCloudIc, "ImageColor3")
     local CfgHeadTitle = Instance.new("TextLabel")
-    CfgHeadTitle.Size = UDim2.new(1, -106, 1, 0)
+    CfgHeadTitle.Size = UDim2.new(1, -133, 1, 0)
     CfgHeadTitle.Position = UDim2.new(0, 22, 0, 0)
     CfgHeadTitle.BackgroundTransparency = 1
     CfgHeadTitle.Font = Enum.Font.GothamBold
@@ -2864,6 +2933,8 @@ local function CreateNexaraCustomUI(ctx)
     CfgHeadTitle.Text = "Configs"
     CfgHeadTitle.ZIndex = 132
     CfgHeadTitle.Parent = CfgHead
+    local CfgResetAllBtn, CfgResetAllIc = makeMiniIconBtn(CfgHead, "rbxassetid://10734940376", -105, 132)
+    CfgResetAllBtn.Name = "CfgResetAllBtn"
     local CfgImportToggleBtn, CfgImportToggleIc = makeMiniIconBtn(CfgHead, "rbxassetid://10723344270", -78, 132)
     local CfgShareCurBtn, CfgShareCurIc = makeMiniIconBtn(CfgHead, "rbxassetid://10747366434", -51, 132)
     local CfgNewToggleBtn, CfgNewToggleIc = makeMiniIconBtn(CfgHead, "rbxassetid://10734924532", -24, 132)
@@ -3021,6 +3092,53 @@ local function CreateNexaraCustomUI(ctx)
     local cccCor = Instance.new("UICorner"); cccCor.CornerRadius = UDim.new(0, 5); cccCor.Parent = CfgCreateConfirm
     Theme.RegisterAccent(CfgCreateConfirm, "BackgroundColor3")
 
+    -- Inline Rename Drawer (opened from pencil icon on a config row)
+    local renameTargetName = nil
+    local CfgRenameDrawer = Instance.new("Frame")
+    CfgRenameDrawer.Name = "CfgRenameDrawer"
+    CfgRenameDrawer.Size = UDim2.new(1, 0, 0, 36)
+    CfgRenameDrawer.BackgroundColor3 = Theme.Input
+    CfgRenameDrawer.BorderSizePixel = 0
+    CfgRenameDrawer.Visible = false
+    CfgRenameDrawer.LayoutOrder = 4
+    CfgRenameDrawer.ZIndex = 131
+    CfgRenameDrawer.Parent = CfgFlyCard
+    Instance.new("UICorner", CfgRenameDrawer).CornerRadius = UDim.new(0, 7)
+    local crdStr = Instance.new("UIStroke", CfgRenameDrawer)
+    crdStr.Color = Theme.CardStroke; crdStr.Thickness = 1; crdStr.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    local CfgRenameBox = Instance.new("TextBox", CfgRenameDrawer)
+    CfgRenameBox.Name = "CfgRenameBox"
+    CfgRenameBox.Size = UDim2.new(1, -78, 0, 26)
+    CfgRenameBox.Position = UDim2.new(0, 6, 0, 5)
+    CfgRenameBox.BackgroundColor3 = Theme.Card
+    CfgRenameBox.BorderSizePixel = 0
+    CfgRenameBox.Font = Enum.Font.Gotham
+    CfgRenameBox.TextSize = 11
+    CfgRenameBox.TextColor3 = Theme.Text
+    CfgRenameBox.PlaceholderText = "Rename config..."
+    CfgRenameBox.PlaceholderColor3 = Theme.TextMuted
+    CfgRenameBox.Text = ""
+    CfgRenameBox.TextXAlignment = Enum.TextXAlignment.Left
+    CfgRenameBox.ClearTextOnFocus = false
+    CfgRenameBox.ZIndex = 132
+    Instance.new("UICorner", CfgRenameBox).CornerRadius = UDim.new(0, 5)
+    local crbPad = Instance.new("UIPadding", CfgRenameBox)
+    crbPad.PaddingLeft = UDim.new(0, 6); crbPad.PaddingRight = UDim.new(0, 6)
+    local CfgRenameConfirm = Instance.new("TextButton", CfgRenameDrawer)
+    CfgRenameConfirm.Name = "CfgRenameConfirm"
+    CfgRenameConfirm.Text = "Rename"
+    CfgRenameConfirm.Size = UDim2.new(0, 62, 0, 26)
+    CfgRenameConfirm.Position = UDim2.new(1, -68, 0, 5)
+    CfgRenameConfirm.BackgroundColor3 = Theme.Accent
+    CfgRenameConfirm.BorderSizePixel = 0
+    CfgRenameConfirm.Font = Enum.Font.GothamBold
+    CfgRenameConfirm.TextSize = 11
+    CfgRenameConfirm.TextColor3 = Color3.fromRGB(255, 255, 255)
+    CfgRenameConfirm.AutoButtonColor = false
+    CfgRenameConfirm.ZIndex = 132
+    Instance.new("UICorner", CfgRenameConfirm).CornerRadius = UDim.new(0, 5)
+    Theme.RegisterAccent(CfgRenameConfirm, "BackgroundColor3")
+
     -- Search box inside Config Flyout
     local CfgSearchWrap = Instance.new("Frame")
     CfgSearchWrap.Size = UDim2.new(1, 0, 0, 28)
@@ -3177,7 +3295,7 @@ local function CreateNexaraCustomUI(ctx)
         if not okP or not absPos then return nil, nil end
         local lx, ly = Theme._toGuiLocal(absPos.X, absPos.Y)
         local bounds = Theme._getGuiBounds()
-        local fw = math.min(290, math.max(220, bounds.X - 16))
+        local fw = math.min(316, math.max(240, bounds.X - 16))
         local tx = math.clamp(lx - 2, 8, math.max(8, bounds.X - fw - 8))
         local ty = math.clamp(ly + absSz.Y + 4, 8, math.max(8, bounds.Y - cfgTargetH - 8))
         return tx, ty, fw
@@ -3191,9 +3309,10 @@ local function CreateNexaraCustomUI(ctx)
         if CfgToast.Visible then cardH = cardH + 20 end
         if CfgImportDrawer.Visible then cardH = cardH + 74 end
         if CfgCreateDrawer.Visible then cardH = cardH + 42 end
+        if CfgRenameDrawer.Visible then cardH = cardH + 42 end
         cfgTargetH = cardH + 4
         local bounds = Theme._getGuiBounds()
-        local fw = math.min(290, math.max(220, bounds.X - 16))
+        local fw = math.min(316, math.max(240, bounds.X - 16))
         local targetSz = UDim2.fromOffset(fw, cfgTargetH)
         if animate and CfgFlyout.Visible then
             TweenService:Create(CfgFlyout, TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = targetSz }):Play()
@@ -3244,7 +3363,7 @@ local function CreateNexaraCustomUI(ctx)
 
                 local loadHit = Instance.new("TextButton")
                 loadHit.Text = ""
-                loadHit.Size = UDim2.new(1, hasDel and -106 or -80, 1, 0)
+                loadHit.Size = UDim2.new(1, hasDel and -134 or -80, 1, 0)
                 loadHit.BackgroundTransparency = 1
                 loadHit.AutoButtonColor = false
                 loadHit.ZIndex = 133
@@ -3269,7 +3388,7 @@ local function CreateNexaraCustomUI(ctx)
                     showCfgToast("Loaded: " .. name, false)
                 end)
 
-                local starB, _ = makeMiniIconBtn(row, "rbxassetid://10734966248", hasDel and -104 or -78, 133, isAuto and Color3.fromRGB(250, 200, 75) or nil)
+                local starB, _ = makeMiniIconBtn(row, "rbxassetid://10734966248", hasDel and -130 or -78, 133, isAuto and Color3.fromRGB(250, 200, 75) or nil)
                 if isAuto then starB.BackgroundColor3 = Color3.fromRGB(58, 48, 22) end
                 starB.MouseButton1Click:Connect(function()
                     if ConfigSys.AutoloadProfile == name then
@@ -3288,6 +3407,20 @@ local function CreateNexaraCustomUI(ctx)
                     if ConfigSys.OnProfilesChanged then pcall(ConfigSys.OnProfilesChanged) end
                     if Theme.RefreshTopConfigUI then Theme.RefreshTopConfigUI() end
                 end)
+                if hasDel then
+                    local renB, _ = makeMiniIconBtn(row, "rbxassetid://10734919691", -104, 133)
+                    renB.Name = "RenameBtn"
+                    renB.MouseButton1Click:Connect(function()
+                        renameTargetName = name
+                        CfgImportDrawer.Visible = false
+                        CfgCreateDrawer.Visible = false
+                        CfgRenameBox.Text = name
+                        CfgRenameDrawer.Visible = true
+                        resizeCfgFlyout(true)
+                        positionCfgFlyout(true)
+                        task.defer(function() pcall(CfgRenameBox.CaptureFocus, CfgRenameBox) end)
+                    end)
+                end
                 local shareB, shareIc = makeMiniIconBtn(row, "rbxassetid://10709812159", hasDel and -78 or -52, 133)
                 shareB.MouseButton1Click:Connect(function()
                     local code, err = ConfigSys.ExportShareCode(name)
@@ -3371,6 +3504,7 @@ local function CreateNexaraCustomUI(ctx)
                 CfgFlyout.Visible = false
                 CfgImportDrawer.Visible = false
                 CfgCreateDrawer.Visible = false
+                CfgRenameDrawer.Visible = false
             end)
             return
         end
@@ -3387,6 +3521,7 @@ local function CreateNexaraCustomUI(ctx)
                 CfgFlyout.Visible = false
                 CfgImportDrawer.Visible = false
                 CfgCreateDrawer.Visible = false
+                CfgRenameDrawer.Visible = false
             end
         end)
         Theme._cfgTw.out:Play()
@@ -3422,6 +3557,7 @@ local function CreateNexaraCustomUI(ctx)
             cfgFlyoutOpen = true
             CfgImportDrawer.Visible = false
             CfgCreateDrawer.Visible = false
+            CfgRenameDrawer.Visible = false
             rebuildCfgFlyoutList(false)
             local tx, ty = getFlyoutTargetPos()
             if tx then
@@ -3443,17 +3579,60 @@ local function CreateNexaraCustomUI(ctx)
         end
     end)
 
+    local resetArmedUntil = 0
+    CfgResetAllBtn.MouseButton1Click:Connect(function()
+        local now = os.clock()
+        if now > resetArmedUntil then
+            resetArmedUntil = now + 3.0
+            CfgResetAllIc.ImageColor3 = Color3.fromRGB(255, 105, 105)
+            showCfgToast("Click reset again to confirm", true)
+            task.delay(3.05, function()
+                if os.clock() >= resetArmedUntil and CfgResetAllIc and CfgResetAllIc.Parent then
+                    CfgResetAllIc.ImageColor3 = Theme.TextDim
+                end
+            end)
+            return
+        end
+        resetArmedUntil = 0
+        ConfigSys.ResetAllConfigs()
+        flashIconCheck(CfgResetAllIc, "rbxassetid://10734940376", Theme.TextDim)
+        if ConfigSys.OnProfilesChanged then pcall(ConfigSys.OnProfilesChanged) end
+        Theme.RefreshTopConfigUI()
+        showCfgToast("Reset all settings to default", false)
+    end)
     CfgImportToggleBtn.MouseButton1Click:Connect(function()
         CfgCreateDrawer.Visible = false
+        CfgRenameDrawer.Visible = false
         CfgImportDrawer.Visible = not CfgImportDrawer.Visible
         resizeCfgFlyout(true)
         positionCfgFlyout(true)
     end)
     CfgNewToggleBtn.MouseButton1Click:Connect(function()
         CfgImportDrawer.Visible = false
+        CfgRenameDrawer.Visible = false
         CfgCreateDrawer.Visible = not CfgCreateDrawer.Visible
         resizeCfgFlyout(true)
         positionCfgFlyout(true)
+    end)
+    local function doRenameConfirm()
+        if not renameTargetName then return end
+        local oldAuto = (ConfigSys.AutoloadProfile == renameTargetName)
+        local okR, res = ConfigSys.RenameProfile(renameTargetName, CfgRenameBox.Text)
+        if okR then
+            if oldAuto then writeAutoloadFile(res) end
+            renameTargetName = nil
+            CfgRenameBox.Text = ""
+            CfgRenameDrawer.Visible = false
+            if ConfigSys.OnProfilesChanged then pcall(ConfigSys.OnProfilesChanged) end
+            Theme.RefreshTopConfigUI()
+            showCfgToast("Renamed -> " .. tostring(res), false)
+        else
+            showCfgToast(tostring(res or "Rename failed"), true)
+        end
+    end
+    CfgRenameConfirm.MouseButton1Click:Connect(doRenameConfirm)
+    CfgRenameBox.FocusLost:Connect(function(enterPressed)
+        if enterPressed and CfgRenameDrawer.Visible then doRenameConfirm() end
     end)
     CfgShareCurBtn.MouseButton1Click:Connect(function()
         local prof = ConfigSys.CurrentProfile or "Default"
@@ -3515,18 +3694,25 @@ local function CreateNexaraCustomUI(ctx)
     end)()
 
     ;(function()
+    local VALID_LANGS = { EN = true, TH = true, RU = true, PT = true }
+    local LANG_LIST = {
+        { code = "EN", name = "English" },
+        { code = "TH", name = "ไทย" },
+        { code = "RU", name = "Русский" },
+        { code = "PT", name = "Português" },
+    }
+    local initLang = VALID_LANGS[Config.UI_Language] and Config.UI_Language or "EN"
+
     local LangBtn = Instance.new("TextButton")
     LangBtn.Name = "Nexara_LangBtn"
-    LangBtn.Text = (Config.UI_Language == "TH") and "TH" or "EN"
-    LangBtn.Font = Enum.Font.GothamBold
-    LangBtn.TextSize = 11.5
-    LangBtn.TextColor3 = Theme.TextDim
+    LangBtn.Text = ""
     LangBtn.BackgroundColor3 = Theme.Input
-    LangBtn.Size = UDim2.fromOffset(38, 32)
-    LangBtn.Position = UDim2.new(1, -122, 0.5, -16)
+    LangBtn.Size = UDim2.fromOffset(44, 32)
+    LangBtn.Position = UDim2.new(1, -128, 0.5, -16)
     LangBtn.BorderSizePixel = 0
     LangBtn.AutoButtonColor = false
     LangBtn.ZIndex = 16
+    LangBtn:SetAttribute("Nexara_LangIgnore", true)
     LangBtn.Parent = TopBar
     local LangCorner = Instance.new("UICorner")
     LangCorner.CornerRadius = UDim.new(0, 6)
@@ -3535,6 +3721,29 @@ local function CreateNexaraCustomUI(ctx)
     LangStroke.Color = Theme.CardStroke
     LangStroke.Thickness = 1
     LangStroke.Parent = LangBtn
+
+    local LangCodeLbl = Instance.new("TextLabel", LangBtn)
+    LangCodeLbl.Name = "Code"
+    LangCodeLbl.Size = UDim2.new(1, -14, 1, 0)
+    LangCodeLbl.Position = UDim2.fromOffset(4, 0)
+    LangCodeLbl.BackgroundTransparency = 1
+    LangCodeLbl.Font = Enum.Font.GothamBold
+    LangCodeLbl.TextSize = 11
+    LangCodeLbl.TextColor3 = Theme.TextDim
+    LangCodeLbl.Text = initLang
+    LangCodeLbl.ZIndex = 17
+    LangCodeLbl:SetAttribute("Nexara_LangIgnore", true)
+
+    local LangArrow = Instance.new("ImageLabel", LangBtn)
+    LangArrow.Name = "Arrow"
+    LangArrow.Size = UDim2.fromOffset(10, 10)
+    LangArrow.AnchorPoint = Vector2.new(0.5, 0.5)
+    LangArrow.Position = UDim2.new(1, -9, 0.5, 0)
+    LangArrow.BackgroundTransparency = 1
+    LangArrow.Image = "rbxassetid://10709790948"
+    LangArrow.ImageColor3 = Theme.TextMuted
+    LangArrow.ZIndex = 17
+    LangArrow:SetAttribute("Nexara_LangIgnore", true)
 
     local TH_MAP = {
         ["Search features..."] = "ค้นหาฟีเจอร์...",
@@ -3636,6 +3845,10 @@ local function CreateNexaraCustomUI(ctx)
         ["Skill Cooldowns"] = "คูลดาวน์สกิล",
         ["Icon Size"] = "ขนาดไอคอน",
         ["Custom Red Stain"] = "แต่งแสงแดงฆาตกร",
+        ["Attack Range"] = "วงระยะตีฆาตกร",
+        ["Range Style"] = "สไตล์กรอบระยะตี",
+        ["Border Thickness"] = "ความหนาขอบ",
+        ["Range Opacity"] = "ความชัดขอบ",
         ["Progress"] = "เปอร์เซ็นต์",
         ["Tracers"] = "เส้นชี้เป้า",
         ["Pallet Chams"] = "ออร่าไม้",
@@ -3775,6 +3988,13 @@ local function CreateNexaraCustomUI(ctx)
         ["Will-o'-the-Wisp"] = "วิลโอเดอะวิสป์ (วิญญาณจิ๋ว)",
         ["Magic Book"] = "คัมภีร์เวทลอยได้",
         ["Jump Shockwave"] = "คลื่นตอนกระโดด",
+        ["Walk Wave"] = "เดินเป็นคลื่น (Walk Wave)",
+        ["Walk Wave Style"] = "สไตล์วงคลื่นเดิน",
+        ["Avatar Cosmetics"] = "แต่งตัวละคร (Roblox)",
+        ["Korblox"] = "ขากุด (Korblox)",
+        ["Headless"] = "หัวล่องหน (Headless)",
+        ["Body Aura"] = "ออร่าตัวละคร",
+        ["Aura Style"] = "สไตล์ออร่า",
         ["Rainbow Chroma"] = "สีรุ้ง",
         ["Silent Aim"] = "ล็อคเป้า (Silent)",
         ["Aimbot"] = "ช่วยเล็ง",
@@ -3812,12 +4032,15 @@ local function CreateNexaraCustomUI(ctx)
         ["Anti-AFK"] = "กันเด้ง AFK",
         ["Minimize UI on Start"] = "ย่อเมนูตอนเริ่ม",
         ["Lock GUI"] = "ล็อคเมนู (กันลากหลุด)",
+        ["UI Accent Color"] = "สีหลักเมนู",
+        ["Platform Mode"] = "โหมดอุปกรณ์",
         ["UI Font"] = "ฟอนต์เมนู",
         ["Unload"] = "ปิดสคริปต์",
         ["Show Keybinds List"] = "โชว์รายการคีย์ลัด",
         ["Streamer Mode"] = "โหมดสตรีมเมอร์",
         ["Spectator List"] = "รายชื่อคนดูจอ",
         ["Watermark (FPS & Ping)"] = "กรอบแคปซูล (FPS & Ping)",
+        ["Auto Execute"] = "รันอัตโนมัติ (ข้ามเซิร์ฟ)",
         ["Hit Log"] = "แจ้งเตือนการตี",
         ["Auto Save Config"] = "เซฟคอนฟิกอัตโนมัติ",
         ["Autoload mode"] = "โหลดคอนฟิกอัตโนมัติ",
@@ -3831,22 +4054,756 @@ local function CreateNexaraCustomUI(ctx)
         ["Hop Server (Starting Soon)"] = "ย้ายเซิร์ฟ (หาห้องใกล้เริ่ม)",
     }
 
+    local RU_MAP = {
+        ["Search features..."] = "Поиск функций...",
+        ["Player ESP"] = "ESP Игроков",
+        ["Survivor"] = "Выживший",
+        ["Killer"] = "Убийца",
+        ["Objects ESP"] = "ESP Объектов",
+        ["Miscellaneous"] = "Разное",
+        ["General"] = "Основное",
+        ["Players"] = "Игроки",
+        ["Lightings"] = "Освещение",
+        ["World Custom"] = "Мир",
+        ["Cosmetics"] = "Косметика",
+        ["Legit"] = "Легит",
+        ["Parry"] = "Парирование",
+        ["Player list"] = "Список игроков",
+        ["Settings"] = "Настройки",
+        ["Survivor ESP"] = "ESP Выживших",
+        ["Killer ESP"] = "ESP Убийцы",
+        ["Skeleton"] = "Скелет",
+        ["Chams"] = "Чамсы",
+        ["Cooldowns"] = "Перезарядка",
+        ["Item Icon"] = "Иконка предмета",
+        ["Skills & Alerts"] = "Навыки и тревоги",
+        ["Effects"] = "Эффекты",
+        ["Generators"] = "Генераторы",
+        ["Exit Gates"] = "Ворота выхода",
+        ["Pallets & Vaults"] = "Паллеты и окна",
+        ["Traps & Hazards"] = "Ловушки и зомби",
+        ["Camera"] = "Камера",
+        ["Custom Camera"] = "Своя камера",
+        ["Camera Preset"] = "Пресет камеры",
+        ["Position & Angle"] = "Позиция и угол",
+        ["Lock Distance"] = "Фикс. дистанция",
+        ["Wall Collision"] = "Коллизия стен",
+        ["Shoulder Offset (X)"] = "Смещение плеча (X)",
+        ["Height Offset (Y)"] = "Высота камеры (Y)",
+        ["Depth Offset (Z)"] = "Глубина камеры (Z)",
+        ["Reset Custom Camera"] = "Сброс камеры",
+        ["Movement Lag"] = "Инерция камеры (DBD)",
+        ["Fast Vault"] = "Быстрый прыжок",
+        ["Vault Speed"] = "Скорость прыжка",
+        ["Fake Perk"] = "Фейк-перки",
+        ["Quick Recovery"] = "Быстрый рывок (окно)",
+        ["Quick Recovery Cooldown"] = "КД Quick Recovery",
+        ["Perfect Landing"] = "Идеальное приземление",
+        ["Perfect Landing Cooldown"] = "КД Perfect Landing",
+        ["Boost"] = "Ускорение",
+        ["Speed Boost"] = "Ускорение бега",
+        ["No Turn Slow"] = "Без замедл. поворота",
+        ["Flowstate"] = "Поток (Flowstate)",
+        ["Cooldown"] = "Перезарядка",
+        ["Auto Dodge"] = "Авто-уворот",
+        ["Avatar Copier"] = "Копир. аватара",
+        ["Auto Skill Check"] = "Авто Скиллчек",
+        ["Flashlight"] = "Фонарик",
+        ["Fake Look"] = "Ложный взгляд",
+        ["Auto Pallet"] = "Авто-паллета",
+        ["Warp to Pallet"] = "Телепорт к паллете",
+        ["Combat"] = "Бой",
+        ["Visuals"] = "Визуалы",
+        ["Auto Parry"] = "Авто-парирование",
+        ["Killer Skills"] = "Навыки убийцы",
+        ["Menu"] = "Меню",
+        ["Hit Logs"] = "Логи ударов",
+        ["Configs"] = "Конфиги",
+        ["Enabled"] = "Включено",
+        ["Boxes"] = "Боксы",
+        ["Name"] = "Имя",
+        ["Distance"] = "Дистанция",
+        ["Status"] = "Статус",
+        ["Thickness"] = "Толщина",
+        ["Max Distance"] = "Макс. дистанция",
+        ["Fill Opacity"] = "Прозрачность заливки",
+        ["Name Killer"] = "Имя убийцы",
+        ["Veil Trajectory"] = "Траектория копья Veil",
+        ["Veil Status HUD"] = "HUD статуса Veil",
+        ["Preview Veil HUD"] = "Предпросмотр Veil HUD",
+        ["Mask Alert"] = "Уведомл. о маске",
+        ["Lobby"] = "Лобби",
+        ["Killer Reveal Popup"] = "Показ убийцы в лобби",
+        ["Custom Theme"] = "Кастомная тема",
+        ["Neon Glow"] = "Неоновая подсветка",
+        ["Theme Preset"] = "Пресет темы",
+        ["Background"] = "Фон меню",
+        ["Sidebar"] = "Боковая панель",
+        ["Card"] = "Карточка",
+        ["Border"] = "Граница",
+        ["Text Color"] = "Цвет текста",
+        ["UI Transparency"] = "Прозрачность UI",
+        ["Background Image"] = "Фоновая картинка",
+        ["Image Opacity"] = "Прозрачность фона",
+        ["Reset Theme"] = "Сбросить тему",
+        ["Collision"] = "Коллизия",
+        ["No Killer Collision"] = "Сквозь убийцу",
+        ["Desync"] = "Десинк (Desync)",
+        ["Ghost Chams"] = "Чамсы призрака",
+        ["Outline Opacity"] = "Прозрачность контура",
+        ["Skill Cooldowns"] = "КД навыков",
+        ["Icon Size"] = "Размер иконки",
+        ["Custom Red Stain"] = "Своё красное свечение",
+        ["Attack Range"] = "Радиус атаки",
+        ["Range Style"] = "Стиль контура",
+        ["Border Thickness"] = "Толщина контура",
+        ["Range Opacity"] = "Прозрачность контура",
+        ["Progress"] = "Прогресс",
+        ["Tracers"] = "Трейсеры",
+        ["Pallet Chams"] = "Чамсы паллет",
+        ["Pallet Name"] = "Имя паллет",
+        ["Pallet Distance"] = "Дист. паллет",
+        ["Pallet Max Distance"] = "Макс. дист. паллет",
+        ["Window Chams"] = "Чамсы окон",
+        ["Window Name"] = "Имя окон",
+        ["Window Distance"] = "Дист. окон",
+        ["Window Max Distance"] = "Макс. дист. окон",
+        ["Bear Trap Chams"] = "Чамсы капканов",
+        ["Bear Trap Name"] = "Имя капканов",
+        ["Bear Trap Distance"] = "Дист. капканов",
+        ["Bear Trap Max Distance"] = "Макс. дист. капканов",
+        ["Zombie Chams"] = "Чамсы зомби",
+        ["Zombie Name"] = "Имя зомби",
+        ["Zombie Distance"] = "Дист. зомби",
+        ["Zombie Max Distance"] = "Макс. дист. зомби",
+        ["Field of View"] = "Поле зрения (FOV)",
+        ["Stretched Screen"] = "Растянутый экран",
+        ["Always Fast Vault"] = "Всегда быстрый прыжок",
+        ["Auto Crouch (Abyss Slash)"] = "Авто-присед (Abyss)",
+        ["Auto Dodge (Veil Spear)"] = "Авто-уворот (Veil)",
+        ["Enable Copy Avatar"] = "Вкл. копир. аватара",
+        ["Blur Name"] = "Скрыть ник",
+        ["Saved Usernames"] = "Сохранённые ники",
+        ["Copy Avatar"] = "Копировать аватар",
+        ["Reset Avatar"] = "Сбросить аватар",
+        ["Generator Skill Check"] = "Скиллчек генератора",
+        ["Bear Trap Skill Check"] = "Скиллчек капкана",
+        ["Flashlight Blind Progress"] = "Шкала ослепления",
+        ["Flashlight Lock"] = "Авто-фонарик (лицо)",
+        ["Backwards Look"] = "Взгляд назад",
+        ["Movement"] = "Движение",
+        ["Moonwalk"] = "Мунволк",
+        ["Anti Fall Slow"] = "Без замедл. от падения",
+        ["Killer Distance"] = "Дистанция убийцы",
+        ["Dead Hard"] = "Рывок (Dead Hard)",
+        ["Riot Shield"] = "Щит (Riot Shield)",
+        ["Rotation Changer"] = "Скорость поворота щита",
+        ["Turn Speed"] = "Скорость поворота",
+        ["Speed"] = "Скорость",
+        ["Riot Shield Aim"] = "Аим щита (обход стен)",
+        ["Dash Distance"] = "Дистанция рывка",
+        ["Dash Cooldown"] = "КД рывка",
+        ["Floating Button"] = "Плавающая кнопка",
+        ["Hook Butcher"] = "Крюк Butcher",
+        ["Dash Lock"] = "Захват рывка M2",
+        ["Lunge Lock"] = "Захват выпада",
+        ["Lighting"] = "Свет",
+        ["Fullbright"] = "Полная яркость",
+        ["No Fog"] = "Без тумана",
+        ["Time & Lighting"] = "Время и свет",
+        ["Fog & Atmosphere"] = "Туман и атмосфера",
+        ["Sky & Clouds"] = "Небо и облака",
+        ["Post-Processing"] = "Постобработка",
+        ["World Surfaces & Terrain"] = "Поверхности и вода",
+        ["Map Effects"] = "Эффекты карты",
+        ["Enable Time & Lighting"] = "Вкл. время и свет",
+        ["Clock Time"] = "Время суток",
+        ["Brightness"] = "Яркость",
+        ["Exposure"] = "Экспозиция",
+        ["Diffuse Scale"] = "Диффузный свет",
+        ["Specular Scale"] = "Блики объектов",
+        ["Disable Shadows"] = "Отключить тени",
+        ["Enable Fog & Atmosphere"] = "Вкл. туман",
+        ["Fog Distance"] = "Дальность тумана",
+        ["Fog Density"] = "Плотность тумана",
+        ["Atmo Haze"] = "Дымка атмосферы",
+        ["Atmo Glare"] = "Блик атмосферы",
+        ["Enable Custom Skybox"] = "Свой скайбокс",
+        ["Skybox Preset"] = "Пресет неба",
+        ["Star Count"] = "Кол-во звёзд",
+        ["Show Sun & Moon"] = "Солнце и Луна",
+        ["Enable Clouds"] = "Вкл. облака",
+        ["Cloud Cover"] = "Покрытие облаков",
+        ["Cloud Density"] = "Плотность облаков",
+        ["Enable Color Grading"] = "Цветокоррекция",
+        ["Contrast"] = "Контраст",
+        ["Saturation"] = "Насыщенность",
+        ["Tint Brightness"] = "Яркость оттенка",
+        ["Disable Blur & DoF"] = "Убрать размытие",
+        ["Disable Bloom"] = "Убрать свечение",
+        ["Disable SunRays"] = "Убрать лучи солнца",
+        ["Smooth World (FPS Boost)"] = "Гладкий мир (+FPS)",
+        ["Hide Scene Particles"] = "Скрыть частицы",
+        ["Custom Water"] = "Своя вода",
+        ["Water Transparency"] = "Прозрачность воды",
+        ["Water Wave Size"] = "Размер волн",
+        ["Water Wave Speed"] = "Скорость волн",
+        ["Reset World Custom"] = "Сброс настроек мира",
+        ["Weather Mode"] = "Погода",
+        ["Weather Intensity"] = "Сила погоды",
+        ["Lightning Flash"] = "Молния",
+        ["Screen Vignette"] = "Виньетка экрана",
+        ["Custom Bloom"] = "Свой Bloom",
+        ["Bloom Intensity"] = "Сила Bloom",
+        ["SunRays Boost"] = "Усиление лучей",
+        ["SunRays Intensity"] = "Сила лучей",
+        ["Personal Lantern"] = "Личный фонарь",
+        ["Lantern Range"] = "Дальность фонаря",
+        ["Headwear & Halo"] = "Шляпы и нимб",
+        ["Wings"] = "Крылья",
+        ["Magic Circle"] = "Магический круг",
+        ["Body & Motion FX"] = "Эффекты тела",
+        ["China Hat"] = "Китайская шляпа",
+        ["Floating Halo"] = "Парящий нимб",
+        ["Demon Horns"] = "Рога демона",
+        ["Golden Wheel"] = "Золотое колесо",
+        ["Eclipse Moon"] = "Луна затмения",
+        ["Divine Lotus"] = "Божественный лотос",
+        ["Seraph Sun"] = "Солнце серафима",
+        ["Angelic Light"] = "Крылья ангела",
+        ["Dark Reaper"] = "Тёмный жнец",
+        ["Celestial Halo"] = "Небесный нимб",
+        ["Void Wings"] = "Крылья бездны",
+        ["Crystal Wings"] = "Кристальные крылья",
+        ["Dragon Wings"] = "Крылья дракона",
+        ["Butterfly Dream"] = "Крылья бабочки",
+        ["Cyber Wings"] = "Кибер-крылья",
+        ["Fallen Angel"] = "Падший ангел",
+        ["Starry Wings"] = "Звёздные крылья",
+        ["Halo Style"] = "Стиль нимба",
+        ["Enable Wings"] = "Вкл. крылья",
+        ["Wing Style"] = "Стиль крыльев",
+        ["Wing Size"] = "Размер крыльев",
+        ["Underfoot Sigil"] = "Печать под ногами",
+        ["Sigil Style"] = "Стиль печати",
+        ["Celestial Zodiac"] = "Небесный зодиак",
+        ["Sakura Mandala"] = "Мандала сакуры",
+        ["Abyssal Vortex"] = "Вихрь бездны",
+        ["Circle Radius"] = "Радиус круга",
+        ["Rotate Speed"] = "Скорость вращения",
+        ["Orbiting Orbs"] = "Сферы вокруг",
+        ["Orbit Style"] = "Стиль орбиты",
+        ["Arcane Orbs"] = "Магические сферы",
+        ["Will-o'-the-Wisp"] = "Блуждающий огонёк",
+        ["Magic Book"] = "Гримуар",
+        ["Jump Shockwave"] = "Волна при прыжке",
+        ["Walk Wave"] = "Волны при ходьбе",
+        ["Walk Wave Style"] = "Стиль волн ходьбы",
+        ["Avatar Cosmetics"] = "Аватар (Roblox)",
+        ["Korblox"] = "Korblox (нога)",
+        ["Headless"] = "Headless (без головы)",
+        ["Body Aura"] = "Аура тела",
+        ["Aura Style"] = "Стиль ауры",
+        ["Rainbow Chroma"] = "Радужный цвет",
+        ["Silent Aim"] = "Тихий аим (Silent)",
+        ["Aimbot"] = "Аимбот",
+        ["FOV Circle"] = "Круг FOV",
+        ["FOV Radius"] = "Радиус FOV",
+        ["Smoothness"] = "Плавность",
+        ["Laser Tracer"] = "Лазерный луч",
+        ["Laser Size"] = "Толщина лазера",
+        ["Laser Duration"] = "Время лазера",
+        ["Hitmarker"] = "Хитмаркер",
+        ["Hitmarker Position"] = "Позиция хитмаркера",
+        ["Hitmarker Sound"] = "Звук попадания",
+        ["Hit Sound Volume"] = "Громкость звука",
+        ["Throw Lineup"] = "Линия броска копья",
+        ["Auto Target"] = "Авто-выбор цели",
+        ["Wall Check"] = "Проверка стен",
+        ["Crosshair"] = "Прицел",
+        ["Crosshair Size"] = "Размер прицела",
+        ["Target Name"] = "Имя цели",
+        ["Parry Radius"] = "Радиус парирования",
+        ["Radius Circle"] = "Круг парирования",
+        ["Circle Style"] = "Стиль круга",
+        ["Arcane Rim"] = "Магический обод",
+        ["Neon Pulse"] = "Неоновый пульс",
+        ["Starlight Orbit"] = "Звёздная орбита",
+        ["Glass Halo"] = "Стеклянный нимб",
+        ["Classic"] = "Классика",
+        ["Legit Mode"] = "Легит-режим",
+        ["Anti-Fake (Beta)"] = "Анти-фейк (Beta)",
+        ["Frenzy Slash"] = "Парир. Frenzy Slash",
+        ["Shadow Leap"] = "Парир. Shadow Leap",
+        ["Dark Severance"] = "Парир. Dark Severance",
+        ["Chainsaw Dash"] = "Парир. Chainsaw Dash",
+        ["Menu Keybind"] = "Клавиша меню",
+        ["Anti-AFK"] = "Анти-AFK",
+        ["Minimize UI on Start"] = "Свернуть при старте",
+        ["Lock GUI"] = "Закрепить GUI",
+        ["UI Accent Color"] = "Акцентный цвет UI",
+        ["Platform Mode"] = "Платформа",
+        ["UI Font"] = "Шрифт меню",
+        ["Unload"] = "Выгрузить скрипт",
+        ["Show Keybinds List"] = "Список биндов",
+        ["Streamer Mode"] = "Режим стримера",
+        ["Spectator List"] = "Список наблюдателей",
+        ["Watermark (FPS & Ping)"] = "Водяной знак (FPS/Пинг)",
+        ["Auto Execute"] = "Автозапуск (телепорт)",
+        ["Hit Log"] = "Лог попаданий",
+        ["Auto Save Config"] = "Автосохранение",
+        ["Autoload mode"] = "Автозагрузка конфига",
+        ["Refresh list"] = "Обновить список",
+        ["Save"] = "Сохранить",
+        ["Load"] = "Загрузить",
+        ["Delete"] = "Удалить",
+        ["Create"] = "Создать",
+        ["Server Hop"] = "Смена сервера",
+        ["Same Region First"] = "Сначала свой регион",
+        ["Hop Server (Starting Soon)"] = "Найти сервер (скоро старт)",
+    }
+
+    local PT_MAP = {
+        ["Search features..."] = "Buscar funções...",
+        ["Player ESP"] = "ESP Jogadores",
+        ["Survivor"] = "Sobrevivente",
+        ["Killer"] = "Assassino",
+        ["Objects ESP"] = "ESP Objetos",
+        ["Miscellaneous"] = "Diversos",
+        ["General"] = "Geral",
+        ["Players"] = "Jogadores",
+        ["Lightings"] = "Iluminação",
+        ["World Custom"] = "Mundo",
+        ["Cosmetics"] = "Cosméticos",
+        ["Legit"] = "Legit",
+        ["Parry"] = "Parry",
+        ["Player list"] = "Jogadores na sala",
+        ["Settings"] = "Configurações",
+        ["Survivor ESP"] = "ESP Sobreviventes",
+        ["Killer ESP"] = "ESP Assassino",
+        ["Skeleton"] = "Esqueleto",
+        ["Chams"] = "Chams",
+        ["Cooldowns"] = "Recargas",
+        ["Item Icon"] = "Ícone do item",
+        ["Skills & Alerts"] = "Habilidades e alertas",
+        ["Effects"] = "Efeitos",
+        ["Generators"] = "Geradores",
+        ["Exit Gates"] = "Portões de saída",
+        ["Pallets & Vaults"] = "Paletes e janelas",
+        ["Traps & Hazards"] = "Armadilhas e zumbis",
+        ["Camera"] = "Câmera",
+        ["Custom Camera"] = "Câmera personalizada",
+        ["Camera Preset"] = "Predefinição de câmera",
+        ["Position & Angle"] = "Posição e ângulo",
+        ["Lock Distance"] = "Travar distância",
+        ["Wall Collision"] = "Colisão com parede",
+        ["Shoulder Offset (X)"] = "Deslocamento ombro (X)",
+        ["Height Offset (Y)"] = "Altura da câmera (Y)",
+        ["Depth Offset (Z)"] = "Distância da câmera (Z)",
+        ["Reset Custom Camera"] = "Resetar câmera",
+        ["Movement Lag"] = "Suavização (DBD)",
+        ["Fast Vault"] = "Pulo rápido",
+        ["Vault Speed"] = "Velocidade do pulo",
+        ["Fake Perk"] = "Perk falso",
+        ["Quick Recovery"] = "Arrancada pós-janela",
+        ["Quick Recovery Cooldown"] = "Recarga Quick Recovery",
+        ["Perfect Landing"] = "Aterrissagem perfeita",
+        ["Perfect Landing Cooldown"] = "Recarga Perfect Landing",
+        ["Boost"] = "Impulso",
+        ["Speed Boost"] = "Aumento de velocidade",
+        ["No Turn Slow"] = "Sem lentidão ao virar",
+        ["Flowstate"] = "Fluxo (Flowstate)",
+        ["Cooldown"] = "Recarga",
+        ["Auto Dodge"] = "Desvio automático",
+        ["Avatar Copier"] = "Copiar avatar",
+        ["Auto Skill Check"] = "Skill Check automático",
+        ["Flashlight"] = "Lanterna",
+        ["Fake Look"] = "Olhar falso",
+        ["Auto Pallet"] = "Palete automático",
+        ["Warp to Pallet"] = "Teleporte para palete",
+        ["Combat"] = "Combate",
+        ["Visuals"] = "Visuais",
+        ["Auto Parry"] = "Auto Parry",
+        ["Killer Skills"] = "Habilidades do assassino",
+        ["Menu"] = "Menu",
+        ["Hit Logs"] = "Registro de acertos",
+        ["Configs"] = "Perfis",
+        ["Enabled"] = "Ativado",
+        ["Boxes"] = "Caixas",
+        ["Name"] = "Nome",
+        ["Distance"] = "Distância",
+        ["Status"] = "Status",
+        ["Thickness"] = "Espessura",
+        ["Max Distance"] = "Distância máx.",
+        ["Fill Opacity"] = "Opacidade interna",
+        ["Name Killer"] = "Nome do assassino",
+        ["Veil Trajectory"] = "Trajetória da lança Veil",
+        ["Veil Status HUD"] = "HUD de status Veil",
+        ["Preview Veil HUD"] = "Prévia do Veil HUD",
+        ["Mask Alert"] = "Alerta de máscara",
+        ["Lobby"] = "Lobby",
+        ["Killer Reveal Popup"] = "Mostrar assassino no lobby",
+        ["Custom Theme"] = "Tema personalizado",
+        ["Neon Glow"] = "Brilho Neon",
+        ["Theme Preset"] = "Predefinição de tema",
+        ["Background"] = "Fundo do menu",
+        ["Sidebar"] = "Barra lateral",
+        ["Card"] = "Cartão",
+        ["Border"] = "Borda",
+        ["Text Color"] = "Cor do texto",
+        ["UI Transparency"] = "Transparência da UI",
+        ["Background Image"] = "Imagem de fundo",
+        ["Image Opacity"] = "Opacidade da imagem",
+        ["Reset Theme"] = "Resetar tema",
+        ["Collision"] = "Colisão",
+        ["No Killer Collision"] = "Atravessar assassino",
+        ["Desync"] = "Desync",
+        ["Ghost Chams"] = "Chams fantasma",
+        ["Outline Opacity"] = "Opacidade da borda",
+        ["Skill Cooldowns"] = "Recarga de skills",
+        ["Icon Size"] = "Tamanho do ícone",
+        ["Custom Red Stain"] = "Luz vermelha custom",
+        ["Attack Range"] = "Alcance do ataque",
+        ["Range Style"] = "Estilo da borda",
+        ["Border Thickness"] = "Espessura da borda",
+        ["Range Opacity"] = "Opacidade da borda",
+        ["Progress"] = "Progresso",
+        ["Tracers"] = "Linhas (Tracers)",
+        ["Pallet Chams"] = "Chams de palete",
+        ["Pallet Name"] = "Nome do palete",
+        ["Pallet Distance"] = "Dist. do palete",
+        ["Pallet Max Distance"] = "Dist. máx. palete",
+        ["Window Chams"] = "Chams de janela",
+        ["Window Name"] = "Nome da janela",
+        ["Window Distance"] = "Dist. da janela",
+        ["Window Max Distance"] = "Dist. máx. janela",
+        ["Bear Trap Chams"] = "Chams de armadilha",
+        ["Bear Trap Name"] = "Nome da armadilha",
+        ["Bear Trap Distance"] = "Dist. da armadilha",
+        ["Bear Trap Max Distance"] = "Dist. máx. armadilha",
+        ["Zombie Chams"] = "Chams de zumbi",
+        ["Zombie Name"] = "Nome do zumbi",
+        ["Zombie Distance"] = "Dist. do zumbi",
+        ["Zombie Max Distance"] = "Dist. máx. zumbi",
+        ["Field of View"] = "Campo de visão (FOV)",
+        ["Stretched Screen"] = "Tela esticada",
+        ["Always Fast Vault"] = "Sempre pulo rápido",
+        ["Auto Crouch (Abyss Slash)"] = "Agachar auto (Abyss)",
+        ["Auto Dodge (Veil Spear)"] = "Desvio auto (Veil)",
+        ["Enable Copy Avatar"] = "Ativar cópia de avatar",
+        ["Blur Name"] = "Ocultar nome",
+        ["Saved Usernames"] = "Nomes salvos",
+        ["Copy Avatar"] = "Copiar avatar",
+        ["Reset Avatar"] = "Restaurar avatar",
+        ["Generator Skill Check"] = "Skill Check de gerador",
+        ["Bear Trap Skill Check"] = "Skill Check de armadilha",
+        ["Flashlight Blind Progress"] = "Barra de cegueira",
+        ["Flashlight Lock"] = "Travar lanterna no rosto",
+        ["Backwards Look"] = "Olhar para trás",
+        ["Movement"] = "Movimento",
+        ["Moonwalk"] = "Moonwalk",
+        ["Anti Fall Slow"] = "Sem lentidão ao cair",
+        ["Killer Distance"] = "Distância do assassino",
+        ["Dead Hard"] = "Impulso (Dead Hard)",
+        ["Riot Shield"] = "Escudo (Riot Shield)",
+        ["Rotation Changer"] = "Velocidade de giro",
+        ["Turn Speed"] = "Velocidade de giro",
+        ["Speed"] = "Velocidade",
+        ["Riot Shield Aim"] = "Mira do escudo",
+        ["Dash Distance"] = "Distância do dash",
+        ["Dash Cooldown"] = "Recarga do dash",
+        ["Floating Button"] = "Botão flutuante",
+        ["Hook Butcher"] = "Gancho Butcher",
+        ["Dash Lock"] = "Travar dash M2",
+        ["Lunge Lock"] = "Travar golpe",
+        ["Lighting"] = "Iluminação",
+        ["Fullbright"] = "Brilho total",
+        ["No Fog"] = "Sem névoa",
+        ["Time & Lighting"] = "Hora e luz",
+        ["Fog & Atmosphere"] = "Névoa e atmosfera",
+        ["Sky & Clouds"] = "Céu e nuvens",
+        ["Post-Processing"] = "Pós-processamento",
+        ["World Surfaces & Terrain"] = "Superfícies e água",
+        ["Map Effects"] = "Efeitos do mapa",
+        ["Enable Time & Lighting"] = "Ativar hora e luz",
+        ["Clock Time"] = "Hora do mapa",
+        ["Brightness"] = "Brilho",
+        ["Exposure"] = "Exposição",
+        ["Diffuse Scale"] = "Luz difusa",
+        ["Specular Scale"] = "Reflexo de objetos",
+        ["Disable Shadows"] = "Desativar sombras",
+        ["Enable Fog & Atmosphere"] = "Ativar névoa",
+        ["Fog Distance"] = "Distância da névoa",
+        ["Fog Density"] = "Densidade da névoa",
+        ["Atmo Haze"] = "Neblina atmosférica",
+        ["Atmo Glare"] = "Brilho atmosférico",
+        ["Enable Custom Skybox"] = "Céu personalizado",
+        ["Skybox Preset"] = "Estilo do céu",
+        ["Star Count"] = "Qtd. de estrelas",
+        ["Show Sun & Moon"] = "Mostrar Sol e Lua",
+        ["Enable Clouds"] = "Ativar nuvens",
+        ["Cloud Cover"] = "Cobertura de nuvens",
+        ["Cloud Density"] = "Densidade das nuvens",
+        ["Enable Color Grading"] = "Correção de cor",
+        ["Contrast"] = "Contraste",
+        ["Saturation"] = "Saturação",
+        ["Tint Brightness"] = "Brilho do tom",
+        ["Disable Blur & DoF"] = "Remover desfoque",
+        ["Disable Bloom"] = "Remover brilho (Bloom)",
+        ["Disable SunRays"] = "Remover raios solares",
+        ["Smooth World (FPS Boost)"] = "Mundo leve (+FPS)",
+        ["Hide Scene Particles"] = "Ocultar partículas",
+        ["Custom Water"] = "Água personalizada",
+        ["Water Transparency"] = "Transparência da água",
+        ["Water Wave Size"] = "Tamanho das ondas",
+        ["Water Wave Speed"] = "Velocidade das ondas",
+        ["Reset World Custom"] = "Resetar mundo",
+        ["Weather Mode"] = "Clima",
+        ["Weather Intensity"] = "Intensidade do clima",
+        ["Lightning Flash"] = "Relâmpagos",
+        ["Screen Vignette"] = "Vinheta na tela",
+        ["Custom Bloom"] = "Bloom custom",
+        ["Bloom Intensity"] = "Força do Bloom",
+        ["SunRays Boost"] = "Intensificar raios",
+        ["SunRays Intensity"] = "Força dos raios",
+        ["Personal Lantern"] = "Lanterna pessoal",
+        ["Lantern Range"] = "Alcance da lanterna",
+        ["Headwear & Halo"] = "Chapéus e auréola",
+        ["Wings"] = "Asas",
+        ["Magic Circle"] = "Círculo mágico",
+        ["Body & Motion FX"] = "Efeitos no corpo",
+        ["China Hat"] = "Chapéu chinês",
+        ["Floating Halo"] = "Auréola flutuante",
+        ["Demon Horns"] = "Chifres de demônio",
+        ["Golden Wheel"] = "Roda dourada",
+        ["Eclipse Moon"] = "Lua eclipse",
+        ["Divine Lotus"] = "Lótus divino",
+        ["Seraph Sun"] = "Sol serafim",
+        ["Angelic Light"] = "Luz angelical",
+        ["Dark Reaper"] = "Ceifador sombrio",
+        ["Celestial Halo"] = "Auréola celestial",
+        ["Void Wings"] = "Asas do vazio",
+        ["Crystal Wings"] = "Asas de cristal",
+        ["Dragon Wings"] = "Asas de dragão",
+        ["Butterfly Dream"] = "Asas de borboleta",
+        ["Cyber Wings"] = "Asas cyber",
+        ["Fallen Angel"] = "Anjo caído",
+        ["Starry Wings"] = "Asas estelares",
+        ["Halo Style"] = "Estilo da auréola",
+        ["Enable Wings"] = "Ativar asas",
+        ["Wing Style"] = "Estilo das asas",
+        ["Wing Size"] = "Tamanho das asas",
+        ["Underfoot Sigil"] = "Selo sob os pés",
+        ["Sigil Style"] = "Estilo do selo",
+        ["Celestial Zodiac"] = "Zodíaco celestial",
+        ["Sakura Mandala"] = "Mandala Sakura",
+        ["Abyssal Vortex"] = "Vórtice abissal",
+        ["Circle Radius"] = "Raio do círculo",
+        ["Rotate Speed"] = "Velocidade de giro",
+        ["Orbiting Orbs"] = "Orbes orbitais",
+        ["Orbit Style"] = "Estilo orbital",
+        ["Arcane Orbs"] = "Orbes arcanos",
+        ["Will-o'-the-Wisp"] = "Fogo-fátuo",
+        ["Magic Book"] = "Grimório mágico",
+        ["Jump Shockwave"] = "Onda ao pular",
+        ["Walk Wave"] = "Ondas ao andar",
+        ["Walk Wave Style"] = "Estilo da onda",
+        ["Avatar Cosmetics"] = "Avatar (Roblox)",
+        ["Korblox"] = "Korblox (perna)",
+        ["Headless"] = "Headless (sem cabeça)",
+        ["Body Aura"] = "Aura no corpo",
+        ["Aura Style"] = "Estilo da aura",
+        ["Rainbow Chroma"] = "Arco-íris",
+        ["Silent Aim"] = "Mira silenciosa",
+        ["Aimbot"] = "Aimbot",
+        ["FOV Circle"] = "Círculo FOV",
+        ["FOV Radius"] = "Raio do FOV",
+        ["Smoothness"] = "Suavidade",
+        ["Laser Tracer"] = "Linha laser",
+        ["Laser Size"] = "Espessura do laser",
+        ["Laser Duration"] = "Duração do laser",
+        ["Hitmarker"] = "Hitmarker",
+        ["Hitmarker Position"] = "Posição do Hitmarker",
+        ["Hitmarker Sound"] = "Som de acerto",
+        ["Hit Sound Volume"] = "Volume do acerto",
+        ["Throw Lineup"] = "Linha de arremesso",
+        ["Auto Target"] = "Alvo automático",
+        ["Wall Check"] = "Checar parede",
+        ["Crosshair"] = "Mira (Crosshair)",
+        ["Crosshair Size"] = "Tamanho da mira",
+        ["Target Name"] = "Nome do alvo",
+        ["Parry Radius"] = "Raio do Parry",
+        ["Radius Circle"] = "Círculo do Parry",
+        ["Circle Style"] = "Estilo do círculo",
+        ["Arcane Rim"] = "Borda arcana",
+        ["Neon Pulse"] = "Pulso neon",
+        ["Starlight Orbit"] = "Órbita estelar",
+        ["Glass Halo"] = "Halo de vidro",
+        ["Classic"] = "Clássico",
+        ["Legit Mode"] = "Modo Legit",
+        ["Anti-Fake (Beta)"] = "Anti-Fake (Beta)",
+        ["Frenzy Slash"] = "Parry Frenzy Slash",
+        ["Shadow Leap"] = "Parry Shadow Leap",
+        ["Dark Severance"] = "Parry Dark Severance",
+        ["Chainsaw Dash"] = "Parry Chainsaw Dash",
+        ["Menu Keybind"] = "Tecla do menu",
+        ["Anti-AFK"] = "Anti-AFK",
+        ["Minimize UI on Start"] = "Minimizar ao iniciar",
+        ["Lock GUI"] = "Travar GUI",
+        ["UI Accent Color"] = "Cor de destaque",
+        ["Platform Mode"] = "Modo de plataforma",
+        ["UI Font"] = "Fonte da UI",
+        ["Unload"] = "Descarregar script",
+        ["Show Keybinds List"] = "Mostrar teclas",
+        ["Streamer Mode"] = "Modo Streamer",
+        ["Spectator List"] = "Lista de espectadores",
+        ["Watermark (FPS & Ping)"] = "Marca d'água (FPS/Ping)",
+        ["Auto Execute"] = "Auto Executar (teleporte)",
+        ["Hit Log"] = "Log de acertos",
+        ["Auto Save Config"] = "Salvar config auto",
+        ["Autoload mode"] = "Carregar config auto",
+        ["Refresh list"] = "Atualizar lista",
+        ["Save"] = "Salvar",
+        ["Load"] = "Carregar",
+        ["Delete"] = "Excluir",
+        ["Create"] = "Criar",
+        ["Server Hop"] = "Trocar servidor",
+        ["Same Region First"] = "Mesma região primeiro",
+        ["Hop Server (Starting Soon)"] = "Trocar servidor (iniciando)",
+    }
+
+    local LANG_MAPS = { TH = TH_MAP, RU = RU_MAP, PT = PT_MAP }
+
     local function trText(s, lang)
-        if lang ~= "TH" then return s end
-        if TH_MAP[s] then return TH_MAP[s] end
+        local map = LANG_MAPS[lang]
+        if not map then return s end
+        if map[s] then return map[s] end
         local a, b = s:match("^(.-)%s+>%s+(.-)$")
         if a and b then
-            return (TH_MAP[a] or a) .. "  >  " .. (TH_MAP[b] or b)
+            return (map[a] or a) .. "  >  " .. (map[b] or b)
         end
         return s
     end
 
+    -- Animated slide-down Language Picker (plain Frame + ClipsDescendants for iOS Metal safety)
+    local FLY_W = 148
+    local FLY_H = (#LANG_LIST * 30) + ((#LANG_LIST - 1) * 4) + 12
+    local LangFlyout = Instance.new("Frame")
+    LangFlyout.Name = "Nexara_LangFlyout"
+    LangFlyout.AnchorPoint = Vector2.new(1, 0)
+    LangFlyout.Size = UDim2.fromOffset(FLY_W, 0)
+    LangFlyout.BackgroundColor3 = Theme.FlyoutBg or Theme.Sidebar
+    LangFlyout.BackgroundTransparency = 0.04
+    LangFlyout.BorderSizePixel = 0
+    LangFlyout.ClipsDescendants = true
+    LangFlyout.Visible = false
+    LangFlyout.Active = true
+    LangFlyout.ZIndex = 960
+    LangFlyout:SetAttribute("NexaraThIgnore", true)
+    LangFlyout:SetAttribute("Nexara_LangIgnore", true)
+    LangFlyout.Parent = ScreenGui
+    Instance.new("UICorner", LangFlyout).CornerRadius = UDim.new(0, 8)
+    local LangFlyStroke = Instance.new("UIStroke", LangFlyout)
+    LangFlyStroke.Color = Theme.FlyoutStroke or Theme.CardStroke
+    LangFlyStroke.Thickness = 1
+    LangFlyStroke.Transparency = 1
+    LangFlyStroke:SetAttribute("NexaraThIgnore", true)
+
+    local LangFlyPad = Instance.new("UIPadding", LangFlyout)
+    LangFlyPad.PaddingTop = UDim.new(0, 6)
+    LangFlyPad.PaddingBottom = UDim.new(0, 6)
+    LangFlyPad.PaddingLeft = UDim.new(0, 6)
+    LangFlyPad.PaddingRight = UDim.new(0, 6)
+    local LangFlyList = Instance.new("UIListLayout", LangFlyout)
+    LangFlyList.SortOrder = Enum.SortOrder.LayoutOrder
+    LangFlyList.Padding = UDim.new(0, 4)
+
+    local langRows = {}
+    local langOpen = false
+    local langTok = 0
+    local langTweens = {}
+
+    local function syncLangRowStyles()
+        local cur = VALID_LANGS[Config.UI_Language] and Config.UI_Language or "EN"
+        local acc = Theme.Accent or Color3.fromRGB(0, 120, 255)
+        LangFlyout.BackgroundColor3 = Theme.FlyoutBg or Theme.Sidebar
+        LangFlyStroke.Color = Theme.FlyoutStroke or Theme.CardStroke
+        local isNonEn = (cur ~= "EN")
+        LangCodeLbl.Text = cur
+        LangCodeLbl.TextColor3 = isNonEn and Color3.fromRGB(255, 255, 255) or Theme.TextDim
+        LangArrow.ImageColor3 = langOpen and acc or Theme.TextMuted
+        LangStroke.Color = (langOpen or isNonEn) and acc or Theme.CardStroke
+        for _, r in ipairs(langRows) do
+            local active = (r.code == cur)
+            r.btn.BackgroundColor3 = active and Theme.Input:Lerp(acc, 0.22) or Theme.Input
+            r.btn.BackgroundTransparency = active and 0.15 or 1
+            r.badge.BackgroundColor3 = active and acc or Theme.Input
+            r.badge.BackgroundTransparency = active and 0.12 or 0.25
+            r.badge.TextColor3 = active and Color3.fromRGB(255, 255, 255) or Theme.TextDim
+            r.nameLbl.TextColor3 = active and Theme.Text or Theme.TextDim
+            r.dot.BackgroundColor3 = acc
+            r.dot.Visible = active
+        end
+    end
+
+    local function positionLangFlyout()
+        if not (LangBtn and LangBtn.Parent) then return end
+        local b = Theme._getGuiBounds()
+        local rx, by = Theme._toGuiLocal(LangBtn.AbsolutePosition.X + LangBtn.AbsoluteSize.X, LangBtn.AbsolutePosition.Y + LangBtn.AbsoluteSize.Y + 6)
+        local cx = math.clamp(math.floor(rx + 0.5), FLY_W + 6, math.max(FLY_W + 6, math.floor(b.X - 6)))
+        local cy = math.clamp(math.floor(by + 0.5), 6, math.max(6, math.floor(b.Y - FLY_H - 6)))
+        LangFlyout.Position = UDim2.fromOffset(cx, cy)
+    end
+
+    local function setLangFlyoutOpen(open, instant)
+        local want = (open == true)
+        if want == langOpen and not instant and LangFlyout.Visible == want then return end
+        if want and Theme._closeAllFlyouts then pcall(Theme._closeAllFlyouts, false, true) end
+        langOpen = want
+        langTok = langTok + 1
+        local myTok = langTok
+        for _, tw in ipairs(langTweens) do pcall(function() tw:Cancel() end) end
+        table.clear(langTweens)
+        syncLangRowStyles()
+        if want then
+            positionLangFlyout()
+            LangFlyout.Visible = true
+            if instant then
+                LangFlyout.Size = UDim2.fromOffset(FLY_W, FLY_H)
+                LangFlyStroke.Transparency = 0
+                LangArrow.Rotation = 180
+            else
+                local t1 = TweenService:Create(LangFlyout, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(FLY_W, FLY_H) })
+                local t2 = TweenService:Create(LangFlyStroke, TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Transparency = 0 })
+                local t3 = TweenService:Create(LangArrow, TweenInfo.new(0.20, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), { Rotation = 180 })
+                table.insert(langTweens, t1); table.insert(langTweens, t2); table.insert(langTweens, t3)
+                t1:Play(); t2:Play(); t3:Play()
+            end
+        else
+            if instant or not LangFlyout.Visible then
+                LangFlyout.Size = UDim2.fromOffset(FLY_W, 0)
+                LangFlyStroke.Transparency = 1
+                LangArrow.Rotation = 0
+                LangFlyout.Visible = false
+            else
+                local t1 = TweenService:Create(LangFlyout, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Size = UDim2.fromOffset(FLY_W, 0) })
+                local t2 = TweenService:Create(LangFlyStroke, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 })
+                local t3 = TweenService:Create(LangArrow, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Rotation = 0 })
+                table.insert(langTweens, t1); table.insert(langTweens, t2); table.insert(langTweens, t3)
+                t1:Play(); t2:Play(); t3:Play()
+                task.delay(0.17, function()
+                    if langTok == myTok and not langOpen and LangFlyout and LangFlyout.Parent then
+                        LangFlyout.Visible = false
+                    end
+                end)
+            end
+        end
+    end
+
     local function ApplyLanguage(lang)
-        lang = (lang == "TH") and "TH" or "EN"
+        lang = VALID_LANGS[lang] and lang or "EN"
         Config.UI_Language = lang
-        LangBtn.Text = lang
-        LangBtn.TextColor3 = (lang == "TH") and Color3.fromRGB(255, 255, 255) or Theme.TextDim
-        LangStroke.Color = (lang == "TH") and Theme.Accent or Theme.CardStroke
+        syncLangRowStyles()
         if SearchInput then
             local origPh = SearchInput:GetAttribute("Nexara_OrigPh")
             if not origPh then
@@ -3856,11 +4813,11 @@ local function CreateNexaraCustomUI(ctx)
             SearchInput.PlaceholderText = trText(origPh, lang)
         end
         for _, inst in ipairs(MainFrame:GetDescendants()) do
-            if inst ~= LangBtn and (inst:IsA("TextLabel") or inst:IsA("TextButton")) then
+            if not inst:GetAttribute("Nexara_LangIgnore") and (inst:IsA("TextLabel") or inst:IsA("TextButton")) then
                 local orig = inst:GetAttribute("Nexara_OrigEN")
                 if not orig then
                     local cur = inst.Text
-                    if type(cur) == "string" and (TH_MAP[cur] or cur:find("  >  ", 1, true)) then
+                    if type(cur) == "string" and (TH_MAP[cur] or RU_MAP[cur] or PT_MAP[cur] or cur:find("  >  ", 1, true)) then
                         orig = cur
                         inst:SetAttribute("Nexara_OrigEN", orig)
                     end
@@ -3872,19 +4829,113 @@ local function CreateNexaraCustomUI(ctx)
         end
     end
 
+    for idx, item in ipairs(LANG_LIST) do
+        local row = Instance.new("TextButton", LangFlyout)
+        row.Name = "LangOpt_" .. item.code
+        row.LayoutOrder = idx
+        row.Size = UDim2.new(1, 0, 0, 30)
+        row.BackgroundColor3 = Theme.Input
+        row.BackgroundTransparency = 1
+        row.BorderSizePixel = 0
+        row.Text = ""
+        row.AutoButtonColor = false
+        row.ZIndex = 961
+        row:SetAttribute("NexaraThIgnore", true)
+        row:SetAttribute("Nexara_LangIgnore", true)
+        Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
+
+        local badge = Instance.new("TextLabel", row)
+        badge.Size = UDim2.fromOffset(26, 18)
+        badge.Position = UDim2.new(0, 6, 0.5, -9)
+        badge.BackgroundColor3 = Theme.Input
+        badge.BackgroundTransparency = 0.25
+        badge.BorderSizePixel = 0
+        badge.Font = Enum.Font.GothamBold
+        badge.TextSize = 10
+        badge.TextColor3 = Theme.TextDim
+        badge.Text = item.code
+        badge.ZIndex = 962
+        badge:SetAttribute("NexaraThIgnore", true)
+        badge:SetAttribute("Nexara_LangIgnore", true)
+        Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 4)
+
+        local nameLbl = Instance.new("TextLabel", row)
+        nameLbl.Size = UDim2.new(1, -50, 1, 0)
+        nameLbl.Position = UDim2.fromOffset(38, 0)
+        nameLbl.BackgroundTransparency = 1
+        nameLbl.Font = Enum.Font.GothamMedium
+        nameLbl.TextSize = 11.5
+        nameLbl.TextColor3 = Theme.TextDim
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+        nameLbl.Text = item.name
+        nameLbl.ZIndex = 962
+        nameLbl:SetAttribute("NexaraThIgnore", true)
+        nameLbl:SetAttribute("Nexara_LangIgnore", true)
+
+        local dot = Instance.new("Frame", row)
+        dot.Size = UDim2.fromOffset(6, 6)
+        dot.Position = UDim2.new(1, -13, 0.5, -3)
+        dot.BackgroundColor3 = Theme.Accent
+        dot.BorderSizePixel = 0
+        dot.Visible = false
+        dot.ZIndex = 962
+        dot:SetAttribute("NexaraThIgnore", true)
+        Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+
+        row.MouseEnter:Connect(function()
+            if Config.UI_Language ~= item.code then
+                TweenService:Create(row, TweenInfo.new(0.12), { BackgroundTransparency = 0.35 }):Play()
+                nameLbl.TextColor3 = Theme.Text
+            end
+        end)
+        row.MouseLeave:Connect(function()
+            if Config.UI_Language ~= item.code then
+                TweenService:Create(row, TweenInfo.new(0.12), { BackgroundTransparency = 1 }):Play()
+                nameLbl.TextColor3 = Theme.TextDim
+            end
+        end)
+        row.MouseButton1Click:Connect(function()
+            ApplyLanguage(item.code)
+            if ConfigSys and ConfigSys.ScheduleAutoSave then ConfigSys.ScheduleAutoSave() end
+            setLangFlyoutOpen(false)
+        end)
+        table.insert(langRows, { code = item.code, btn = row, badge = badge, nameLbl = nameLbl, dot = dot })
+    end
+
+    syncLangRowStyles()
+    if Theme.HookAccent then Theme.HookAccent(syncLangRowStyles) end
+
     LangBtn.MouseEnter:Connect(function()
-        TweenService:Create(LangBtn, TweenInfo.new(0.18), { BackgroundColor3 = Color3.fromRGB(40, 40, 52), TextColor3 = Color3.fromRGB(255, 255, 255) }):Play()
+        TweenService:Create(LangBtn, TweenInfo.new(0.18), { BackgroundColor3 = Color3.fromRGB(40, 40, 52) }):Play()
+        LangCodeLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
         TweenService:Create(LangStroke, TweenInfo.new(0.18), { Color = Theme.Accent }):Play()
     end)
     LangBtn.MouseLeave:Connect(function()
-        local isTh = (Config.UI_Language == "TH")
-        TweenService:Create(LangBtn, TweenInfo.new(0.18), { BackgroundColor3 = Theme.Input, TextColor3 = isTh and Color3.fromRGB(255, 255, 255) or Theme.TextDim }):Play()
-        TweenService:Create(LangStroke, TweenInfo.new(0.18), { Color = isTh and Theme.Accent or Theme.CardStroke }):Play()
+        local isActive = langOpen or (Config.UI_Language ~= "EN" and VALID_LANGS[Config.UI_Language] == true)
+        TweenService:Create(LangBtn, TweenInfo.new(0.18), { BackgroundColor3 = Theme.Input }):Play()
+        LangCodeLbl.TextColor3 = isActive and Color3.fromRGB(255, 255, 255) or Theme.TextDim
+        TweenService:Create(LangStroke, TweenInfo.new(0.18), { Color = isActive and Theme.Accent or Theme.CardStroke }):Play()
     end)
+
+    ConnectUI(UserInputService.InputBegan, function(inp)
+        if not langOpen then return end
+        if inp.UserInputType ~= Enum.UserInputType.MouseButton1 and inp.UserInputType ~= Enum.UserInputType.Touch then return end
+        local p = inp.Position
+        local function inBox(gui)
+            if not (gui and gui.Parent and gui.Visible) then return false end
+            local ap, as = gui.AbsolutePosition, gui.AbsoluteSize
+            return p.X >= ap.X and p.X <= ap.X + as.X and p.Y >= ap.Y and p.Y <= ap.Y + as.Y
+        end
+        if not inBox(LangFlyout) and not inBox(LangBtn) then
+            setLangFlyoutOpen(false)
+        end
+    end)
+
     Theme.TrText = trText
     Theme.ApplyLanguage = ApplyLanguage
+    Theme.CloseLangFlyout = function(instant) setLangFlyoutOpen(false, instant) end
     LangBtn.MouseButton1Click:Connect(function()
-        ApplyLanguage((Config.UI_Language == "TH") and "EN" or "TH")
+        setLangFlyoutOpen(not langOpen)
     end)
     end)()
 
@@ -5100,6 +6151,7 @@ local function CreateNexaraCustomUI(ctx)
         if CloseAllDropdownFlyouts then pcall(CloseAllDropdownFlyouts, instant) end
         if not keepPopups and Theme.CloseAllDropdownPopups then pcall(Theme.CloseAllDropdownPopups, nil, instant) end
         if Theme.CloseConfigFlyout then pcall(Theme.CloseConfigFlyout, instant) end
+        if Theme.CloseLangFlyout then pcall(Theme.CloseLangFlyout, instant) end
         if Theme._closePerkTooltip then pcall(Theme._closePerkTooltip) end
         if Theme._closeSearchResults then pcall(Theme._closeSearchResults) end
     end
@@ -8797,6 +9849,21 @@ local function CreateNexaraCustomUI(ctx)
     end)
     ConfigSys.KeyedWidgets.ESP_SurvivorItemIcon = W.sItemIcon
 
+    local SurvEffects = WindowObj:CreateModule("Player ESP_Survivor", "Right", "Effects", "")
+    W.kAtkRng = SurvEffects:AddCheckbox("Attack Range", Config.ESP_KillerAttackRange == true, Config.Color_KillerAttackRange or Color3.fromRGB(255, 65, 95),
+        function(v) Config.ESP_KillerAttackRange = (v == true) end,
+        function(c) Config.Color_KillerAttackRange = c end
+    )
+    W.kAtkRngStyle = SurvEffects:AddDropdown("Range Style", { "Dashed", "Solid", "Neon" }, Config.KillerAttackRange_Style or "Dashed", function(v)
+        Config.KillerAttackRange_Style = v
+    end)
+    W.kAtkRngThick = SurvEffects:AddSlider("Border Thickness", 1, 6, Config.KillerAttackRange_Thickness or 2.5, "px", function(v)
+        Config.KillerAttackRange_Thickness = v
+    end)
+    W.kAtkRngOpac = SurvEffects:AddSlider("Range Opacity", 10, 100, math.floor(Config.KillerAttackRange_Opacity or 85), "%", function(v)
+        Config.KillerAttackRange_Opacity = v
+    end)
+
     local KillerESP = WindowObj:CreateModule("Player ESP_Killer", "Left", "Killer ESP", "")
     W.kEn = KillerESP:AddCheckbox("Enabled", Config.ESP_KillerEnabled, nil, function(v) Config.ESP_KillerEnabled = v end)
     W.kNames = KillerESP:AddCheckbox("Name", Config.ESP_KillerNames, Config.Color_KillerNames or Color3.fromRGB(255, 60, 60),
@@ -8913,6 +9980,10 @@ local function CreateNexaraCustomUI(ctx)
         Config.ESP_KillerPerks = false
         W.kIconSz.Set(Config.TopKillerSkillSize or 16, true)
         W.kRedStain.Set(Config.CustomRedStain == true, true); W.kRedStain.SetColor(Config.Color_CustomRedStain or Color3.fromRGB(130, 120, 255))
+        if W.kAtkRng then W.kAtkRng.Set(Config.ESP_KillerAttackRange == true, true); W.kAtkRng.SetColor(Config.Color_KillerAttackRange or Color3.fromRGB(255, 65, 95)) end
+        if W.kAtkRngStyle then W.kAtkRngStyle.Set(Config.KillerAttackRange_Style or "Dashed", true) end
+        if W.kAtkRngThick then W.kAtkRngThick.Set(Config.KillerAttackRange_Thickness or 2.5, true) end
+        if W.kAtkRngOpac then W.kAtkRngOpac.Set(math.floor(Config.KillerAttackRange_Opacity or 85), true) end
     end)
 
     end
@@ -10219,6 +11290,15 @@ local function CreateNexaraCustomUI(ctx)
             W.cosJumpWave.Set(Config.Cosmetic_JumpWave == true, true)
             W.cosJumpWave.SetColor(Config.Color_Cosmetic_JumpWave or Color3.fromRGB(130, 200, 255))
         end
+        if W.cosWalkWave then
+            W.cosWalkWave.Set(Config.Cosmetic_WalkWave == true, true)
+            W.cosWalkWave.SetColor(Config.Color_Cosmetic_WalkWave or Color3.fromRGB(140, 220, 255))
+        end
+        if W.cosWalkWaveStyle then W.cosWalkWaveStyle.Set(Config.Cosmetic_WalkWaveStyle or "Ripple Rings", true) end
+        if W.cosKorblox then W.cosKorblox.Set(Config.Cosmetic_Korblox == true, true) end
+        if W.cosHeadless then W.cosHeadless.Set(Config.Cosmetic_Headless == true, true) end
+        if W.cosBodyAura then W.cosBodyAura.Set(Config.Cosmetic_BodyAura == true, true) end
+        if W.cosAuraStyle then W.cosAuraStyle.Set(Config.Cosmetic_AuraStyle or "Sakura Mist", true) end
         if W.cosForceField then
             W.cosForceField.Set(Config.Cosmetic_ForceFieldBody == true, true)
             W.cosForceField.SetColor(Config.Color_Cosmetic_ForceFieldBody or Color3.fromRGB(220, 235, 255))
@@ -10263,6 +11343,14 @@ local function CreateNexaraCustomUI(ctx)
             Config.Cosmetic_WingScale = v
         end)
 
+        local CosAvatarMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Left", "Avatar Cosmetics", "")
+        W.cosKorblox = CosAvatarMod:AddCheckbox("Korblox", Config.Cosmetic_Korblox == true, nil, function(v)
+            Config.Cosmetic_Korblox = (v == true)
+        end)
+        W.cosHeadless = CosAvatarMod:AddCheckbox("Headless", Config.Cosmetic_Headless == true, nil, function(v)
+            Config.Cosmetic_Headless = (v == true)
+        end)
+
         local CosCircleMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Right", "Magic Circle", "")
         W.cosCircle = CosCircleMod:AddCheckbox("Underfoot Sigil", Config.Cosmetic_MagicCircle, Config.Color_Cosmetic_MagicCircle or Color3.fromRGB(140, 95, 255), function(v)
             Config.Cosmetic_MagicCircle = v
@@ -10292,6 +11380,20 @@ local function CreateNexaraCustomUI(ctx)
             Config.Cosmetic_JumpWave = v
         end, function(c)
             Config.Color_Cosmetic_JumpWave = c
+        end)
+        W.cosWalkWave = CosFxMod:AddCheckbox("Walk Wave", Config.Cosmetic_WalkWave == true, Config.Color_Cosmetic_WalkWave or Color3.fromRGB(140, 220, 255), function(v)
+            Config.Cosmetic_WalkWave = (v == true)
+        end, function(c)
+            Config.Color_Cosmetic_WalkWave = c
+        end)
+        W.cosWalkWaveStyle = CosFxMod:AddDropdown("Walk Wave Style", { "Ripple Rings", "Spinning Star", "Hex Pulse", "Sakura Petal", "Arcane Rune", "Electric Shock" }, Config.Cosmetic_WalkWaveStyle or "Ripple Rings", function(v)
+            Config.Cosmetic_WalkWaveStyle = v
+        end)
+        W.cosBodyAura = CosFxMod:AddCheckbox("Body Aura", Config.Cosmetic_BodyAura == true, nil, function(v)
+            Config.Cosmetic_BodyAura = (v == true)
+        end)
+        W.cosAuraStyle = CosFxMod:AddDropdown("Aura Style", { "Sakura Mist", "Abyssal Flame", "Celestial Gold", "Frost Nova", "Cyber Matrix", "Blood Moon", "Starlight Galaxy", "Void Lightning" }, Config.Cosmetic_AuraStyle or "Sakura Mist", function(v)
+            Config.Cosmetic_AuraStyle = v
         end)
         W.cosForceField = CosFxMod:AddCheckbox("ForceField Body", Config.Cosmetic_ForceFieldBody == true, Config.Color_Cosmetic_ForceFieldBody or Color3.fromRGB(220, 235, 255), function(v)
             Config.Cosmetic_ForceFieldBody = (v == true)
@@ -12423,6 +13525,50 @@ local function CreateNexaraCustomUI(ctx)
     end)
     ConfigSys.KeyedWidgets.LockGUI = W.lockGui
 
+    -- Auto Execute on teleport / server hop (Mobile & PC: queue_on_teleport + flag file so toggle OFF cleanly cancels)
+    function Theme.SetAutoExecute(enabled)
+        local want = (enabled == true)
+        local flagFile = "Nexara_VD_AutoExec.flag"
+        if want then
+            if type(writefile) == "function" then pcall(writefile, flagFile, "1") end
+            local qot = queue_on_teleport
+                or (syn and syn.queue_on_teleport)
+                or (fluxus and fluxus.queue_on_teleport)
+                or queueonteleport
+                or (type(getgenv) == "function" and (getgenv().queue_on_teleport or getgenv().queueonteleport))
+            if type(qot) ~= "function" then return false end
+            if _G.Nexara_AutoExecQueued then return true end
+            local sk = (type(getgenv) == "function" and getgenv().script_key) or _G.script_key
+            local keyPrefix = (type(sk) == "string" and sk ~= "") and ("script_key=" .. string.format("%q", sk) .. ";") or ""
+            local payload = 'repeat task.wait(0.25) until game:IsLoaded();'
+                .. 'if type(isfile)=="function" and type(readfile)=="function" then '
+                .. 'local ok,v=pcall(readfile,"' .. flagFile .. '");'
+                .. 'if not isfile("' .. flagFile .. '") or not ok or v~="1" then return end end;'
+                .. 'task.wait(1);'
+                .. keyPrefix
+                .. 'loadstring(game:HttpGet("https://api.luarmor.net/files/v4/loaders/3076d9b80015a808a37f09d10183ce43.lua"))()'
+            local ok = pcall(qot, payload)
+            if ok then _G.Nexara_AutoExecQueued = true end
+            return ok
+        else
+            if type(delfile) == "function" and type(isfile) == "function" and isfile(flagFile) then
+                pcall(delfile, flagFile)
+            elseif type(writefile) == "function" then
+                pcall(writefile, flagFile, "0")
+            end
+            return true
+        end
+    end
+
+    W.autoExec = MenuMod:AddCheckbox("Auto Execute", Config.AutoExecute == true, nil, function(v)
+        Config.AutoExecute = (v == true)
+        local ok = Theme.SetAutoExecute(v == true)
+        if v == true and not ok then
+            Config.AutoExecute = false
+            if W.autoExec then W.autoExec.Set(false, true) end
+        end
+    end)
+
     W.uiAccent = MenuMod:AddColorRow("UI Accent Color", Config.UI_AccentColor or Theme.Accent, function(c)
         Config.UI_AccentColor = c
         if Theme.ApplyAccent then Theme.ApplyAccent(c) end
@@ -12622,11 +13768,15 @@ local function CreateNexaraCustomUI(ctx)
         if W.specList then W.specList.Set(Config.ShowSpectatorList == true, true) end
         if W.watermark then W.watermark.Set(Config.ShowWatermark == true, true) end
         if Theme.SetWatermarkVisible then pcall(Theme.SetWatermarkVisible, Config.ShowWatermark == true) end
+        if Config.AutoExecute == true or Config.AutoExecute == false then
+            if W.autoExec then W.autoExec.Set(Config.AutoExecute == true, true) end
+            if Theme.SetAutoExecute then pcall(Theme.SetAutoExecute, Config.AutoExecute == true) end
+        end
         W.hitLog.Set(Config.HitLog == true, true)
         if Theme._syncThemeWidgets then pcall(Theme._syncThemeWidgets) end
         if Theme.ApplyCustomTheme then pcall(Theme.ApplyCustomTheme) end
         if Theme and Theme.RefreshTopConfigUI then pcall(Theme.RefreshTopConfigUI) end
-        if Theme.ApplyLanguage then Theme.ApplyLanguage("EN") end
+        if Theme.ApplyLanguage then Theme.ApplyLanguage(Config.UI_Language or "EN") end
     end)
 
     end
@@ -12694,7 +13844,11 @@ local function CreateNexaraCustomUI(ctx)
                     local tabTitle, subName = pageKey:match("^([^_]+)_(.+)$")
                     if not tabTitle then tabTitle = pageKey; subName = nil end
                     local tabTH = (Theme.TrText and Theme.TrText(tabTitle, "TH")) or tabTitle
+                    local tabRU = (Theme.TrText and Theme.TrText(tabTitle, "RU")) or tabTitle
+                    local tabPT = (Theme.TrText and Theme.TrText(tabTitle, "PT")) or tabTitle
                     local subTH = subName and ((Theme.TrText and Theme.TrText(subName, "TH")) or subName) or ""
+                    local subRU = subName and ((Theme.TrText and Theme.TrText(subName, "RU")) or subName) or ""
+                    local subPT = subName and ((Theme.TrText and Theme.TrText(subName, "PT")) or subName) or ""
                     local scroll = pageGroup:FindFirstChild("PageScroll")
 
                     for _, card in ipairs(pageGroup:GetDescendants()) do
@@ -12707,6 +13861,8 @@ local function CreateNexaraCustomUI(ctx)
                                 end
                             end
                             local cardTH = (Theme.TrText and Theme.TrText(cardEN, "TH")) or cardEN
+                            local cardRU = (Theme.TrText and Theme.TrText(cardEN, "RU")) or cardEN
+                            local cardPT = (Theme.TrText and Theme.TrText(cardEN, "PT")) or cardEN
 
                             for _, child in ipairs(card:GetChildren()) do
                                 local isRow = child:IsA("Frame") and child.Name:sub(1, 4) == "Row_" and child.Name:sub(1, 10) ~= "Row_Input_"
@@ -12732,7 +13888,9 @@ local function CreateNexaraCustomUI(ctx)
                                     end
                                     if lblEN and lblEN ~= "" then
                                         local lblTH = (Theme.TrText and Theme.TrText(lblEN, "TH")) or lblEN
-                                        local hay = (lblEN .. " " .. lblTH .. " " .. cardEN .. " " .. cardTH .. " " .. tabTitle .. " " .. tabTH .. " " .. (subName or "") .. " " .. subTH):lower()
+                                        local lblRU = (Theme.TrText and Theme.TrText(lblEN, "RU")) or lblEN
+                                        local lblPT = (Theme.TrText and Theme.TrText(lblEN, "PT")) or lblEN
+                                        local hay = (lblEN .. " " .. lblTH .. " " .. lblRU .. " " .. lblPT .. " " .. cardEN .. " " .. cardTH .. " " .. cardRU .. " " .. cardPT .. " " .. tabTitle .. " " .. tabTH .. " " .. tabRU .. " " .. tabPT .. " " .. (subName or "") .. " " .. subTH .. " " .. subRU .. " " .. subPT):lower()
                                         table.insert(searchIndex, {
                                             tab = tabTitle,
                                             sub = subName,
@@ -12873,7 +14031,7 @@ local function CreateNexaraCustomUI(ctx)
                 if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end
             end
 
-            local isTh = (Config.UI_Language == "TH")
+            local curLang = Config.UI_Language or "EN"
             srPopup.BackgroundColor3 = Theme.FlyoutBg
             srStroke.Color = Theme.FlyoutStroke
             srScroll.ScrollBarImageColor3 = Theme.CardStroke
@@ -12886,7 +14044,15 @@ local function CreateNexaraCustomUI(ctx)
                 empty.Font = Enum.Font.Gotham
                 empty.TextSize = 11.5
                 empty.TextColor3 = Theme.TextMuted
-                empty.Text = isTh and ("ไม่พบ \"" .. rawQ .. "\"") or ('No features matching "' .. rawQ .. '"')
+                if curLang == "TH" then
+                    empty.Text = 'ไม่พบ "' .. rawQ .. '"'
+                elseif curLang == "RU" then
+                    empty.Text = 'Не найдено: "' .. rawQ .. '"'
+                elseif curLang == "PT" then
+                    empty.Text = 'Nenhum resultado para "' .. rawQ .. '"'
+                else
+                    empty.Text = 'No features matching "' .. rawQ .. '"'
+                end
                 empty.ZIndex = 262
                 totalH = 34
             else
@@ -12912,12 +14078,12 @@ local function CreateNexaraCustomUI(ctx)
                     titleLbl.TextColor3 = Theme.Text
                     titleLbl.TextXAlignment = Enum.TextXAlignment.Left
                     titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
-                    titleLbl.Text = isTh and item.lblTH or item.lblEN
+                    titleLbl.Text = (Theme.TrText and Theme.TrText(item.lblEN, curLang)) or item.lblEN
                     titleLbl.ZIndex = 263
 
-                    local tabDisp = isTh and ((Theme.TrText and Theme.TrText(item.tab, "TH")) or item.tab) or item.tab
-                    local subDisp = item.sub and (isTh and ((Theme.TrText and Theme.TrText(item.sub, "TH")) or item.sub) or item.sub) or nil
-                    local cardDisp = isTh and item.cardTH or item.cardEN
+                    local tabDisp = (Theme.TrText and Theme.TrText(item.tab, curLang)) or item.tab
+                    local subDisp = item.sub and ((Theme.TrText and Theme.TrText(item.sub, curLang)) or item.sub) or nil
+                    local cardDisp = (Theme.TrText and Theme.TrText(item.cardEN, curLang)) or item.cardEN
                     local pathStr = tabDisp .. (subDisp and (" > " .. subDisp) or "") .. "  •  " .. cardDisp
 
                     local subLbl = Instance.new("TextLabel", rowBtn)
@@ -12998,7 +14164,20 @@ local function CreateNexaraCustomUI(ctx)
         if Config.ShowWatermark == true and Theme.SetWatermarkVisible then
             pcall(Theme.SetWatermarkVisible, true)
         end
-        Config.UI_Language = "EN"
+        -- Restore Auto Execute from flag file across teleports even without Auto Save Config.
+        if Config.AutoExecute ~= true and type(isfile) == "function" and type(readfile) == "function" then
+            local okF, vF = pcall(function()
+                return isfile("Nexara_VD_AutoExec.flag") and readfile("Nexara_VD_AutoExec.flag") == "1"
+            end)
+            if okF and vF then Config.AutoExecute = true end
+        end
+        if Config.AutoExecute == true and Theme.SetAutoExecute then
+            if W and W.autoExec then W.autoExec.Set(true, true) end
+            pcall(Theme.SetAutoExecute, true)
+        end
+        if Theme.ApplyLanguage then
+            pcall(Theme.ApplyLanguage, Config.UI_Language or "EN")
+        end
         local espTab = AccordionTabs["Player ESP"]
         if espTab then
             espTab.Indicator.Visible = true
@@ -13773,6 +14952,7 @@ do
     local pendingWorldHead = 1
     local pendingWorldTail = 0
     local flushingWorldQueue = false
+    local matchEndCooldownUntil = 0
     local lastWorldCustomClock = 0
     local applyingWorldCustom = false
     local prevSmoothState, prevParticleState, prevNoShadowState = false, false, false
@@ -13900,25 +15080,33 @@ do
     end)
 
     local function flushWorldQueue()
-        local sliceStart = os.clock()
-        while Nexara._ScriptRunning and pendingWorldHead <= pendingWorldTail do
-            if not (Config.WorldCustom_SmoothWorld or Config.WorldCustom_NoParticles or (Config.WorldCustom_NoShadows and not Config.Fullbright)) then
-                break
-            end
-            local item = pendingWorldQueue[pendingWorldHead]
-            pendingWorldQueue[pendingWorldHead] = nil
-            pendingWorldHead = pendingWorldHead + 1
-            if item then
-                pendingWorldSet[item] = nil
-                if item.Parent then
-                    pcall(applyWorldDescendant, item)
-                    if (pendingWorldHead % 8) == 0 and (os.clock() - sliceStart) >= 0.0018 then
-                        RunService.Heartbeat:Wait()
-                        sliceStart = os.clock()
+        local okF = pcall(function()
+            local sliceStart = os.clock()
+            while Nexara._ScriptRunning and pendingWorldHead <= pendingWorldTail do
+                if not (Config.WorldCustom_SmoothWorld or Config.WorldCustom_NoParticles or (Config.WorldCustom_NoShadows and not Config.Fullbright)) then
+                    break
+                end
+                if os.clock() < matchEndCooldownUntil then
+                    RunService.Heartbeat:Wait()
+                    sliceStart = os.clock()
+                else
+                    local item = pendingWorldQueue[pendingWorldHead]
+                    pendingWorldQueue[pendingWorldHead] = nil
+                    pendingWorldHead = pendingWorldHead + 1
+                    if item then
+                        pendingWorldSet[item] = nil
+                        if item.Parent and item:IsDescendantOf(Workspace) then
+                            pcall(applyWorldDescendant, item)
+                            if (pendingWorldHead % 6) == 0 and (os.clock() - sliceStart) >= 0.0012 then
+                                RunService.Heartbeat:Wait()
+                                sliceStart = os.clock()
+                            end
+                        end
                     end
                 end
             end
-        end
+        end)
+        local _ = okF
         table.clear(pendingWorldQueue)
         table.clear(pendingWorldSet)
         pendingWorldHead = 1
@@ -14054,6 +15242,8 @@ do
     end
 
     Nexara.CleanupMatchWorldHooks = function()
+        -- Pause SmoothWorld mutations during Match->Lobby map teardown so Roblox never freezes on return to Lobby.
+        matchEndCooldownUntil = os.clock() + 3.0
         for c, conn in pairs(mapWorldDescConns) do
             pcall(_P.X, conn)
             hookedContainers[c] = nil
@@ -14061,33 +15251,40 @@ do
         end
         table.clear(mapWorldDescConns)
         for c, g in pairs(containerScanGen) do
-            if MAP_ONLY_CONTAINERS[c.Name] then
-                containerScanGen[c] = g + 1
-            end
+            containerScanGen[c] = g + 1
         end
         table.clear(pendingWorldQueue)
         table.clear(pendingWorldSet)
         pendingWorldHead = 1
         pendingWorldTail = 0
         table.clear(protectedModelCache)
-        -- Prune dead match SurfaceAppearance refs asynchronously so Match->Lobby transition never freezes RenderStepped.
+        -- Prune & destroy orphaned match SurfaceAppearance refs (check IsDescendantOf(game), since Map:Destroy keeps nested .Parent non-nil!).
         if next(clayCache.surfApp) ~= nil then
             task.spawn(function()
+                task.wait(0.6)
                 local n = 0
                 local sliceStart = os.clock()
                 local dead = {}
                 for sa, origP in pairs(clayCache.surfApp) do
                     n = n + 1
-                    if not origP or not origP.Parent then
+                    local alive = false
+                    if origP then
+                        local okA, resA = pcall(origP.IsDescendantOf, origP, game)
+                        alive = (okA and resA == true)
+                    end
+                    if not alive then
                         dead[#dead + 1] = sa
                     end
-                    if (n % 64) == 0 and (os.clock() - sliceStart) >= 0.0014 then
+                    if (n % 48) == 0 and (os.clock() - sliceStart) >= 0.0012 then
                         RunService.Heartbeat:Wait()
                         sliceStart = os.clock()
                     end
                 end
                 for i = 1, #dead do
-                    clayCache.surfApp[dead[i]] = nil
+                    local sa = dead[i]
+                    clayCache.surfApp[sa] = nil
+                    pcall(_P.D, sa)
+                    if (i % 32) == 0 then RunService.Heartbeat:Wait() end
                 end
             end)
         end
@@ -14237,6 +15434,12 @@ do
                         local myGen = (containerScanGen[container] or 0) + 1
                         containerScanGen[container] = myGen
                         task.spawn(function()
+                            while Nexara._ScriptRunning and os.clock() < matchEndCooldownUntil do
+                                task.wait(0.25)
+                            end
+                            if not Nexara._ScriptRunning or containerScanGen[container] ~= myGen or not container.Parent then
+                                return
+                            end
                             local list = container:GetDescendants()
                             local sliceStart = os.clock()
                             for idx = 1, #list do
@@ -14250,7 +15453,7 @@ do
                                     return
                                 end
                                 applyWorldDescendant(list[idx])
-                                if (idx % 8) == 0 and (os.clock() - sliceStart) >= 0.0014 then
+                                if (idx % 6) == 0 and (os.clock() - sliceStart) >= 0.0012 then
                                     RunService.Heartbeat:Wait()
                                     sliceStart = os.clock()
                                 end
@@ -15072,6 +16275,13 @@ do
         end
     end))
 
+    table.insert(ScriptConnections, Workspace.ChildRemoved:Connect(function(ch)
+        if not Nexara._ScriptRunning then return end
+        if ch and MAP_ONLY_CONTAINERS[ch.Name] then
+            if Nexara.CleanupMatchWorldHooks then pcall(Nexara.CleanupMatchWorldHooks) end
+        end
+    end))
+
     table.insert(ScriptConnections, Workspace.ChildAdded:Connect(function(ch)
         if not Nexara._ScriptRunning then return end
         if ch and (ch.Name == "Map" or ch.Name == "Lobby" or ch.Name == "Mazes" or ch.Name == "Interractables") then
@@ -15091,7 +16301,8 @@ do
                 return
             end
             if Config.WorldCustom_SmoothWorld or Config.WorldCustom_NoParticles then
-                task.delay(1.5, function()
+                local delaySec = (ch.Name == "Lobby") and 3.2 or 1.8
+                task.delay(delaySec, function()
                     if not Nexara._ScriptRunning or not ch.Parent then return end
                     if MAP_ONLY_CONTAINERS[ch.Name] and Nexara and Nexara.IsInLobby and Nexara.IsInLobby() then return end
                     syncWorldContainers(true)
@@ -15137,6 +16348,95 @@ do
     local smoothSpd = 0
     local bookFlipPhase = 0
     local bookSmoothCF = nil
+    local extraCos = {
+        korbloxChar = nil, korbloxOrig = {}, korbloxPart = nil, korbloxMesh = nil, korbloxRig = nil,
+        headlessChar = nil, headlessOrig = {},
+        auraHost = nil, auraGlow = nil, auraMist = nil, auraSpark = nil, auraLastKey = nil, auraLastColClk = 0,
+        walkWaves = {}, lastWalkClk = 0, lastWalkPos = nil,
+        walkBurstPart = nil, walkBurstShock = nil, walkBurstSpark = nil,
+        rayTransA = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.58),
+            NumberSequenceKeypoint.new(0.14, 0.14),
+            NumberSequenceKeypoint.new(0.56, 0.44),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        rayTransC = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.42),
+            NumberSequenceKeypoint.new(0.16, 0.20),
+            NumberSequenceKeypoint.new(0.58, 0.72),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        ribTransA = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.18, 0.12),
+            NumberSequenceKeypoint.new(0.50, 0.06),
+            NumberSequenceKeypoint.new(0.82, 0.14),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        ribTransC = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 1),
+            NumberSequenceKeypoint.new(0.22, 0.24),
+            NumberSequenceKeypoint.new(0.50, 0.12),
+            NumberSequenceKeypoint.new(0.78, 0.26),
+            NumberSequenceKeypoint.new(1, 1),
+        }),
+        ringTrans = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.16),
+            NumberSequenceKeypoint.new(0.5, 0.08),
+            NumberSequenceKeypoint.new(1, 0.16),
+        }),
+        waveTrans = {
+            NumberSequence.new(0.12), NumberSequence.new(0.24), NumberSequence.new(0.36), NumberSequence.new(0.48),
+            NumberSequence.new(0.60), NumberSequence.new(0.72), NumberSequence.new(0.84), NumberSequence.new(0.93),
+        },
+        waveCoreTrans = {
+            NumberSequence.new(0.22), NumberSequence.new(0.35), NumberSequence.new(0.48), NumberSequence.new(0.60),
+            NumberSequence.new(0.72), NumberSequence.new(0.82), NumberSequence.new(0.90), NumberSequence.new(0.96),
+        },
+    }
+    local AURA_PRESETS = {
+        ["Sakura Mist"]      = { c1 = Color3.fromRGB(255, 130, 200), c2 = Color3.fromRGB(255, 220, 242), tex1 = "rbxassetid://15415212938", tex2 = "rbxassetid://135611124886147", le1 = 0.85, r1 = 18, r2 = 24, spd1 = {0.7, 1.8}, spd2 = {1.2, 2.8}, sz1 = {1.5, 2.8}, sz2 = {0.32, 0.06}, life1 = {1.0, 1.6}, life2 = {0.9, 1.5}, drag = 1.8, rot = {-90, 90}, glowSz = {4.4, 5.6}, acc = Vector3.new(0, 1.0, 0) },
+        ["Abyssal Flame"]    = { c1 = Color3.fromRGB(165, 40, 255),  c2 = Color3.fromRGB(255, 50, 115),  tex1 = "rbxassetid://16860419961", tex2 = "rbxassetid://17652972401",     le1 = 1.0,  r1 = 28, r2 = 26, spd1 = {2.0, 4.2}, spd2 = {2.8, 5.6}, sz1 = {1.3, 2.5}, sz2 = {0.38, 0.05}, life1 = {0.65, 1.15}, life2 = {0.55, 1.05}, drag = 1.3, rot = {-130, 130}, glowSz = {4.2, 5.5}, acc = Vector3.new(0, 3.2, 0) },
+        ["Celestial Gold"]   = { c1 = Color3.fromRGB(255, 212, 85),  c2 = Color3.fromRGB(255, 250, 215), tex1 = "rbxassetid://16509892607", tex2 = "rbxassetid://131904221700198", le1 = 1.0,  r1 = 12, r2 = 16, spd1 = {0.5, 1.4}, spd2 = {0.8, 2.2}, sz1 = {1.2, 2.4}, sz2 = {0.65, 0.08}, life1 = {0.8, 1.35}, life2 = {0.65, 1.15}, drag = 2.0, rot = {-40, 40}, glowSz = {4.8, 6.2}, acc = Vector3.new(0, 1.2, 0) },
+        ["Frost Nova"]       = { c1 = Color3.fromRGB(95, 225, 255),  c2 = Color3.fromRGB(225, 250, 255), tex1 = "rbxassetid://15415212938", tex2 = "rbxassetid://98684562331075",  le1 = 0.9,  r1 = 20, r2 = 26, spd1 = {0.6, 1.7}, spd2 = {1.0, 2.6}, sz1 = {1.5, 2.9}, sz2 = {0.42, 0.08}, life1 = {1.0, 1.7}, life2 = {0.9, 1.5}, drag = 2.2, rot = {-110, 110}, glowSz = {4.4, 5.7}, acc = Vector3.new(0, 0.8, 0) },
+        ["Cyber Matrix"]     = { c1 = Color3.fromRGB(0, 255, 195),   c2 = Color3.fromRGB(80, 175, 255),  tex1 = "rbxassetid://125125765194784", tex2 = "rbxassetid://17652972401",   le1 = 1.0,  r1 = 22, r2 = 24, spd1 = {2.4, 4.8}, spd2 = {3.2, 6.0}, sz1 = {0.85, 1.7}, sz2 = {0.34, 0.05}, life1 = {0.55, 1.0}, life2 = {0.45, 0.85}, drag = 1.1, rot = {0, 0}, glowSz = {4.0, 5.2}, acc = Vector3.new(0, 2.8, 0) },
+        ["Blood Moon"]       = { c1 = Color3.fromRGB(235, 20, 85),   c2 = Color3.fromRGB(255, 95, 155),  tex1 = "rbxassetid://16860419961", tex2 = "rbxassetid://17652972401",     le1 = 0.95, r1 = 24, r2 = 22, spd1 = {1.1, 2.6}, spd2 = {2.0, 4.2}, sz1 = {1.3, 2.4}, sz2 = {0.36, 0.05}, life1 = {0.8, 1.4}, life2 = {0.7, 1.25}, drag = 1.6, rot = {-100, 100}, glowSz = {4.8, 6.2}, acc = Vector3.new(0, 1.8, 0) },
+        ["Starlight Galaxy"] = { c1 = Color3.fromRGB(145, 100, 255), c2 = Color3.fromRGB(240, 210, 255), tex1 = "rbxassetid://135611124886147", tex2 = "rbxassetid://98684562331075", le1 = 1.0,  r1 = 22, r2 = 30, spd1 = {0.6, 1.7}, spd2 = {1.1, 2.8}, sz1 = {1.3, 2.5}, sz2 = {0.40, 0.06}, life1 = {1.0, 1.8}, life2 = {0.9, 1.6}, drag = 2.0, rot = {-75, 75}, glowSz = {5.0, 6.6}, acc = Vector3.new(0, 0.9, 0) },
+        ["Void Lightning"]   = { c1 = Color3.fromRGB(135, 45, 255),  c2 = Color3.fromRGB(235, 225, 255), tex1 = "rbxassetid://94299836143369", tex2 = "rbxassetid://16509892607",  le1 = 0.0,  r1 = 26, r2 = 20, spd1 = {1.4, 3.2}, spd2 = {2.4, 5.2}, sz1 = {1.4, 2.6}, sz2 = {0.55, 0.06}, life1 = {0.65, 1.15}, life2 = {0.35, 0.70}, drag = 2.0, rot = {-160, 160}, glowSz = {4.4, 5.8}, acc = Vector3.new(0, 2.2, 0) },
+    }
+    local function restoreKorblox()
+        for inst, tr in pairs(extraCos.korbloxOrig) do
+            if inst and inst.Parent then pcall(function() inst.Transparency = tr end) end
+        end
+        table.clear(extraCos.korbloxOrig)
+        extraCos.korbloxChar = nil
+        extraCos.korbloxRig = nil
+        if extraCos.korbloxPart then
+            pcall(_P.D, extraCos.korbloxPart)
+            extraCos.korbloxPart = nil
+            extraCos.korbloxMesh = nil
+        end
+    end
+    local function restoreHeadless()
+        for inst, tr in pairs(extraCos.headlessOrig) do
+            if inst and inst.Parent then pcall(function() inst.Transparency = tr end) end
+        end
+        table.clear(extraCos.headlessOrig)
+        extraCos.headlessChar = nil
+    end
+    local function hideBodyAura(destroyHost)
+        if extraCos.auraGlow then pcall(function() extraCos.auraGlow.Enabled = false end) end
+        if extraCos.auraMist then pcall(function() extraCos.auraMist.Enabled = false end) end
+        if extraCos.auraSpark then pcall(function() extraCos.auraSpark.Enabled = false end) end
+        if destroyHost and extraCos.auraHost then
+            pcall(_P.D, extraCos.auraHost)
+            extraCos.auraHost = nil
+            extraCos.auraGlow = nil
+            extraCos.auraMist = nil
+            extraCos.auraSpark = nil
+            extraCos.auraLastKey = nil
+        end
+    end
     Nexara.HasActiveCosmetics = false
 
     local function getCosColor(baseCol, now, phase)
@@ -16133,6 +17433,11 @@ do
         hideCircleFx()
         hideOrbs()
         restoreBodyChams()
+        restoreKorblox()
+        restoreHeadless()
+        hideBodyAura(false)
+        if #extraCos.walkWaves > 0 then table.clear(extraCos.walkWaves) end
+        extraCos.lastWalkPos = nil
         setCosGlowLight(nil, nil)
         if cosFolder and cosFolder.Parent ~= nil then
             pcall(function() cosFolder.Parent = nil end)
@@ -16193,6 +17498,17 @@ do
         end
         table.clear(orbPool)
         restoreBodyChams()
+        restoreKorblox()
+        restoreHeadless()
+        hideBodyAura(true)
+        table.clear(extraCos.walkWaves)
+        extraCos.lastWalkPos = nil
+        if extraCos.walkBurstPart then
+            pcall(_P.D, extraCos.walkBurstPart)
+            extraCos.walkBurstPart = nil
+            extraCos.walkBurstShock = nil
+            extraCos.walkBurstSpark = nil
+        end
         if cosLightPart then
             pcall(_P.D, cosLightPart)
             cosLightPart = nil
@@ -16407,19 +17723,46 @@ do
             if not bA.Enabled then bA.Enabled = true end
 
             local bC = e.bCore
-            bC.Width0 = w0Core
-            bC.Width1 = w1Core
-            bC.CurveSize0 = c0
-            bC.CurveSize1 = c1
-            bC.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, hotCol:Lerp(WHITE_COL, 0.18)),
-                ColorSequenceKeypoint.new(0.35, hotCol),
-                ColorSequenceKeypoint.new(0.80, col),
-                ColorSequenceKeypoint.new(1, col),
-            })
-            if bC.Transparency ~= coreTrans then bC.Transparency = coreTrans end
-            pcall(function() bC.Brightness = coreBright or 1.40 end)
-            if not bC.Enabled then bC.Enabled = true end
+            if (w0Core or 0) <= 0 and (w1Core or 0) <= 0 then
+                if bC.Enabled then bC.Enabled = false end
+            else
+                bC.Width0 = w0Core
+                bC.Width1 = w1Core
+                bC.CurveSize0 = c0
+                bC.CurveSize1 = c1
+                bC.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, hotCol:Lerp(WHITE_COL, 0.18)),
+                    ColorSequenceKeypoint.new(0.35, hotCol),
+                    ColorSequenceKeypoint.new(0.80, col),
+                    ColorSequenceKeypoint.new(1, col),
+                })
+                if bC.Transparency ~= coreTrans then bC.Transparency = coreTrans end
+                pcall(function() bC.Brightness = coreBright or 1.40 end)
+                if not bC.Enabled then bC.Enabled = true end
+            end
+        end
+
+        -- Curved circular/helical volumetric beam arc (da <= pi, exact cubic Bezier handle)
+        local function placeCurvedArc(frame, rad, a0, da, y0, y1, w0A, w1A, w0C, w1C, col, aTr, cTr, aBr, cBr, tex, texSpd)
+            local a1 = a0 + da
+            local p0 = frame:PointToWorldSpace(Vector3.new(math.cos(a0) * rad, y0, math.sin(a0) * rad))
+            local p1 = frame:PointToWorldSpace(Vector3.new(math.cos(a1) * rad, y1, math.sin(a1) * rad))
+            local slope = (y1 - y0) / (rad * math.abs(da) + 0.001)
+            local dirSign = (da >= 0) and 1 or -1
+            local t0 = frame:VectorToWorldSpace(Vector3.new(-math.sin(a0) * dirSign, slope, math.cos(a0) * dirSign)).Unit
+            local t1 = frame:VectorToWorldSpace(Vector3.new(-math.sin(a1) * dirSign, slope, math.cos(a1) * dirSign)).Unit
+            local up = frame.UpVector
+            local b0 = t0:Cross(up)
+            local u0 = (b0.Magnitude > 0.01) and b0.Unit:Cross(t0).Unit or up
+            local b1 = t1:Cross(up)
+            local u1 = (b1.Magnitude > 0.01) and b1.Unit:Cross(t1).Unit or up
+            local k = (4 / 3) * math.tan(math.abs(da) * 0.25) * rad
+            placePlasmaBeam(
+                CFrame.fromMatrix(p0, t0, u0),
+                CFrame.fromMatrix(p1, t1, u1),
+                w0A, w1A, w0C, w1C, k, k,
+                col, aTr, cTr, aBr, cBr, tex, texSpd
+            )
         end
 
         local activeWingStyle = nil
@@ -17234,7 +18577,7 @@ do
         end
         setCosGlowLight(folder, glowLightPos, glowLightCol, glowLightRange, glowLightBright)
 
-        local needFloor = (Config.Cosmetic_MagicCircle == true) or (Config.Cosmetic_JumpWave == true)
+        local needFloor = (Config.Cosmetic_MagicCircle == true) or (Config.Cosmetic_JumpWave == true) or (Config.Cosmetic_WalkWave == true)
         local floorY, floorNormal = nil, nil
         if needFloor then
             floorY, floorNormal = getFloorData(char, hrp)
@@ -17792,6 +19135,603 @@ do
             if #shockwaves > 0 then table.clear(shockwaves) end
         end
 
+        -- Walk Wave (6 high-detail volumetric ground wave styles: GPU shockwave burst + curved energy Beam rings + rotating filigree)
+        if Config.Cosmetic_WalkWave == true then
+            local wwCol = Config.Color_Cosmetic_WalkWave or Color3.fromRGB(140, 220, 255)
+            local wwStyle = tostring(Config.Cosmetic_WalkWaveStyle or "Ripple Rings")
+            local fy = floorY or (hrp.Position.Y - 2.95)
+            local fn = floorNormal or Vector3.new(0, 1, 0)
+            local vel = hrp.AssemblyLinearVelocity
+            local flatSpd = math.sqrt(vel.X * vel.X + vel.Z * vel.Z)
+            local grounded = math.abs(vel.Y) < 4.5
+            if grounded and flatSpd >= 3.2 and (now - extraCos.lastWalkClk) >= 0.28 then
+                local curPos = Vector3.new(hrp.Position.X, fy, hrp.Position.Z)
+                if not extraCos.lastWalkPos or (curPos - extraCos.lastWalkPos).Magnitude >= 2.3 then
+                    extraCos.lastWalkClk = now
+                    extraCos.lastWalkPos = curPos
+                    local stepCF = makeGroundCF(hrp.Position.X, fy + 0.055, hrp.Position.Z, fn)
+                    local stepCol = getCosColor(wwCol, now, (now * 0.25) % 1)
+                    if #extraCos.walkWaves >= 4 then table.remove(extraCos.walkWaves, 1) end
+                    table.insert(extraCos.walkWaves, {
+                        cf = stepCF,
+                        born = now,
+                        maxR = 3.6,
+                        col = stepCol,
+                        style = wwStyle,
+                        spinDir = ((#extraCos.walkWaves % 2) == 0) and 1 or -1,
+                    })
+                    -- One-shot GPU ground shockwave + rising step sparkles (0 per-frame part cost)
+                    if not extraCos.walkBurstPart or not extraCos.walkBurstPart.Parent then
+                        local bp = Instance.new("Part")
+                        bp.Name = "Nexara_WalkWaveBurst"
+                        bp.Size = Vector3.new(0.2, 0.05, 0.2)
+                        bp.Transparency = 1
+                        bp.Anchored = true
+                        bp.CanCollide = false
+                        bp.CanQuery = false
+                        bp.CanTouch = false
+                        bp.CastShadow = false
+                        bp.Massless = true
+                        bp.Parent = folder
+
+                        local sh = Instance.new("ParticleEmitter", bp)
+                        sh.Name = "WalkShock"
+                        sh.Texture = VFX_SHOCKWAVE
+                        sh.Rate = 0
+                        sh.EmissionDirection = Enum.NormalId.Top
+                        sh.Speed = NR(0.05, 0.06)
+                        sh.Lifetime = NR(0.58, 0.65)
+                        sh.Size = NS({ NSK(0, 0.75), NSK(0.45, 3.2), NSK(1, 5.2) })
+                        sh.Transparency = NS({ NSK(0, 0.20), NSK(0.55, 0.52), NSK(1, 1) })
+                        sh.LightEmission = 1
+                        sh.LightInfluence = 0
+                        sh.RotSpeed = NR(-70, 70)
+                        pcall(function() sh.Orientation = Enum.ParticleOrientation.VelocityPerpendicular end)
+
+                        local sp = Instance.new("ParticleEmitter", bp)
+                        sp.Name = "WalkSparks"
+                        sp.Texture = VFX_FADING_DUST
+                        sp.Rate = 0
+                        sp.EmissionDirection = Enum.NormalId.Top
+                        sp.SpreadAngle = Vector2.new(68, 68)
+                        sp.Speed = NR(1.6, 3.8)
+                        sp.Drag = 3.2
+                        sp.Acceleration = Vector3.new(0, 1.4, 0)
+                        sp.Lifetime = NR(0.45, 0.80)
+                        sp.Size = NS({ NSK(0, 0.34), NSK(0.45, 0.22), NSK(1, 0) })
+                        sp.Transparency = NS({ NSK(0, 0.08), NSK(0.7, 0.40), NSK(1, 1) })
+                        sp.LightEmission = 1
+                        sp.LightInfluence = 0
+
+                        extraCos.walkBurstPart = bp
+                        extraCos.walkBurstShock = sh
+                        extraCos.walkBurstSpark = sp
+                    end
+                    extraCos.walkBurstPart.CFrame = stepCF
+                    local hotStep = stepCol:Lerp(WHITE_COL, 0.45)
+                    extraCos.walkBurstShock.Color = ColorSequence.new(hotStep, stepCol)
+                    extraCos.walkBurstShock.Texture = (wwStyle == "Electric Shock") and VFX_ENERGY_BURST or VFX_SHOCKWAVE
+                    extraCos.walkBurstSpark.Color = ColorSequence.new(hotStep, stepCol)
+                    extraCos.walkBurstSpark.Texture = (wwStyle == "Electric Shock") and VFX_SPARKS or ((wwStyle == "Spinning Star" or wwStyle == "Arcane Rune") and VFX_MULTI_SPEC or VFX_FADING_DUST)
+                    extraCos.walkBurstShock:Emit(1)
+                    extraCos.walkBurstSpark:Emit(6)
+                end
+            end
+            local wi = 1
+            while wi <= #extraCos.walkWaves do
+                local w = extraCos.walkWaves[wi]
+                local age = now - w.born
+                if age >= 0.78 or age < 0 then
+                    table.remove(extraCos.walkWaves, wi)
+                else
+                    local p = age / 0.78
+                    local easeP = 1 - (1 - p) * (1 - p)
+                    local transOut = math.clamp(0.10 + (p ^ 1.25) * 0.88, 0.10, 0.98)
+                    local transIn = math.clamp(0.28 + (p ^ 1.2) * 0.70, 0.28, 0.99)
+                    local bIdx = math.clamp(math.floor(p * 7.99) + 1, 1, 8)
+                    local wTrA = extraCos.waveTrans[bIdx]
+                    local wTrC = extraCos.waveCoreTrans[bIdx]
+                    local r1 = 0.55 + easeP * w.maxR
+                    local cWave = getCosColor(w.col or wwCol, now, p * 0.35)
+                    local cHot = cWave:Lerp(WHITE_COL, 0.48)
+                    local st = w.style or wwStyle
+                    local spin = p * 2.6 * (w.spinDir or 1)
+                    local bw = 0.62 * (1 - p * 0.45)
+
+                    if st == "Spinning Star" then
+                        -- Volumetric luminous outer ring + razor 5-point star + counter-rotating inner pentagon + glowing star tips
+                        placeCurvedArc(w.cf, r1 * 1.04, spin, math.pi, 0.02, 0.02, bw, bw, 0.10, 0.10, cWave, wTrA, wTrC, 1.85, 2.0, COS_GLOW_TEX, 0)
+                        placeCurvedArc(w.cf, r1 * 1.04, spin + math.pi, math.pi, 0.02, 0.02, bw, bw, 0.10, 0.10, cWave, wTrA, wTrC, 1.85, 2.0, COS_GLOW_TEX, 0)
+                        local pts = {}
+                        local inPts = {}
+                        local rPent = r1 * 0.44
+                        for i = 1, 5 do
+                            local a = spin + ((i - 1) / 5) * (math.pi * 2)
+                            pts[i] = w.cf:PointToWorldSpace(Vector3.new(math.cos(a) * r1, 0.02, math.sin(a) * r1))
+                            local ia = -spin * 1.3 + ((i - 0.5) / 5) * (math.pi * 2)
+                            inPts[i] = w.cf:PointToWorldSpace(Vector3.new(math.cos(ia) * rPent, 0.03, math.sin(ia) * rPent))
+                            placePlate(CFrame.new(pts[i]), Vector3.new(0.16, 0.06, 0.16), cHot, transOut, Enum.Material.Neon, Enum.PartType.Ball)
+                        end
+                        for i = 1, 5 do
+                            placeBar(pts[i], pts[((i + 1) % 5) + 1], 0.075, 0.03, cHot, transOut)
+                            placeBar(inPts[i], inPts[(i % 5) + 1], 0.045, 0.024, cWave, transIn)
+                        end
+                    elseif st == "Hex Pulse" then
+                        -- Glowing scrolling outer energy ring + double rotating hexagon + counter-rotating inner triangle + corner nodes
+                        placeCurvedArc(w.cf, r1 * 1.06, spin, math.pi, 0.02, 0.02, bw * 0.95, bw * 0.95, 0, 0, cWave, wTrA, wTrC, 1.9, 1.6, VFX_SPACE_WAVE, 2.2)
+                        placeCurvedArc(w.cf, r1 * 1.06, spin + math.pi, math.pi, 0.02, 0.02, bw * 0.95, bw * 0.95, 0, 0, cWave, wTrA, wTrC, 1.9, 1.6, VFX_SPACE_WAVE, 2.2)
+                        local prevH = nil
+                        for i = 0, 6 do
+                            local a = spin + (i / 6) * (math.pi * 2)
+                            local curH = w.cf:PointToWorldSpace(Vector3.new(math.cos(a) * r1, 0.02, math.sin(a) * r1))
+                            if prevH then placeBar(prevH, curH, 0.08, 0.032, cWave, transOut) end
+                            if i < 6 then placePlate(CFrame.new(curH), Vector3.new(0.15, 0.05, 0.15), cHot, transOut, Enum.Material.Neon, Enum.PartType.Ball) end
+                            prevH = curH
+                        end
+                        local rTri = r1 * 0.64
+                        local tPts = {}
+                        for i = 1, 3 do
+                            local a = -spin * 1.5 + ((i - 1) / 3) * (math.pi * 2)
+                            tPts[i] = w.cf:PointToWorldSpace(Vector3.new(math.cos(a) * rTri, 0.03, math.sin(a) * rTri))
+                        end
+                        placeBar(tPts[1], tPts[2], 0.058, 0.026, cHot, transIn)
+                        placeBar(tPts[2], tPts[3], 0.058, 0.026, cHot, transIn)
+                        placeBar(tPts[3], tPts[1], 0.058, 0.026, cHot, transIn)
+                    elseif st == "Sakura Petal" then
+                        -- Soft volumetric blossom halo + blooming 6-petal curved lotus wave + 6 rising floating petals
+                        placeCurvedArc(w.cf, r1 * 0.92, -spin, math.pi, 0.02, 0.02, bw * 1.15, bw * 1.15, 0, 0, cWave, wTrA, wTrC, 1.75, 1.5, COS_GLOW_TEX, 0)
+                        placeCurvedArc(w.cf, r1 * 0.92, -spin + math.pi, math.pi, 0.02, 0.02, bw * 1.15, bw * 1.15, 0, 0, cWave, wTrA, wTrC, 1.75, 1.5, COS_GLOW_TEX, 0)
+                        local segs = 24
+                        local prevP = nil
+                        for i = 0, segs do
+                            local a = (i / segs) * (math.pi * 2)
+                            local lobe = 0.68 + 0.38 * math.abs(math.sin((a - spin) * 3))
+                            local rL = r1 * lobe
+                            local curP = w.cf:PointToWorldSpace(Vector3.new(math.cos(a) * rL, 0.02, math.sin(a) * rL))
+                            if prevP then placeBar(prevP, curP, 0.065, 0.026, (i % 2 == 0) and cWave or cHot, transOut) end
+                            prevP = curP
+                        end
+                        for k = 1, 6 do
+                            local a = spin * 1.3 + (k / 6) * (math.pi * 2)
+                            local lift = p * 0.85 + math.sin(p * 6 + k) * 0.08
+                            local pt = w.cf:PointToWorldSpace(Vector3.new(math.cos(a) * (r1 * 0.92), lift, math.sin(a) * (r1 * 0.92)))
+                            placePlate(CFrame.new(pt) * CFrame.Angles(p * 3 + k, a, 0.55), Vector3.new(0.24, 0.035, 0.14), (k % 2 == 0) and cHot or cWave, transOut, Enum.Material.Neon)
+                        end
+                    elseif st == "Arcane Rune" then
+                        -- Scrolling volumetric arcane beam ring + counter-rotating segmented runes + radial ticks + inner diamond sigil
+                        placeCurvedArc(w.cf, r1, spin, math.pi, 0.02, 0.02, bw * 0.90, bw * 0.90, 0.08, 0.08, cWave, wTrA, wTrC, 1.95, 2.0, VFX_SPACE_WAVE, 1.8)
+                        placeCurvedArc(w.cf, r1, spin + math.pi, math.pi, 0.02, 0.02, bw * 0.90, bw * 0.90, 0.08, 0.08, cWave, wTrA, wTrC, 1.95, 2.0, VFX_SPACE_WAVE, 1.8)
+                        local rIn = r1 * 0.68
+                        for k = 0, 7 do
+                            local a0 = spin + (k / 8) * (math.pi * 2)
+                            local a1 = a0 + 0.46
+                            local p0 = w.cf:PointToWorldSpace(Vector3.new(math.cos(a0) * r1, 0.02, math.sin(a0) * r1))
+                            local p1 = w.cf:PointToWorldSpace(Vector3.new(math.cos(a1) * r1, 0.02, math.sin(a1) * r1))
+                            placeBar(p0, p1, 0.065, 0.028, cWave, transOut)
+                            local b0 = -spin * 1.4 + (k / 8) * (math.pi * 2)
+                            local b1 = b0 + 0.42
+                            local q0 = w.cf:PointToWorldSpace(Vector3.new(math.cos(b0) * rIn, 0.03, math.sin(b0) * rIn))
+                            local q1 = w.cf:PointToWorldSpace(Vector3.new(math.cos(b1) * rIn, 0.03, math.sin(b1) * rIn))
+                            placeBar(q0, q1, 0.048, 0.024, cHot, transIn)
+                            if (k % 2) == 0 then
+                                local tOut = w.cf:PointToWorldSpace(Vector3.new(math.cos(a0) * (r1 * 1.16), 0.02, math.sin(a0) * (r1 * 1.16)))
+                                placeBar(p0, tOut, 0.045, 0.022, cHot, transIn)
+                            end
+                        end
+                        local rSq = r1 * 0.48
+                        local sqPts = {}
+                        for i = 1, 4 do
+                            local a = spin * 0.8 + (i / 4) * (math.pi * 2)
+                            sqPts[i] = w.cf:PointToWorldSpace(Vector3.new(math.cos(a) * rSq, 0.03, math.sin(a) * rSq))
+                        end
+                        for i = 1, 4 do
+                            placeBar(sqPts[i], sqPts[(i % 4) + 1], 0.045, 0.022, cHot, transIn)
+                        end
+                    elseif st == "Electric Shock" then
+                        -- High-speed crackling plasma beam ring + jagged animated lightning ring + 4 radial electric forks
+                        placeCurvedArc(w.cf, r1, spin * 1.4, math.pi, 0.03, 0.03, bw * 1.05, bw * 1.05, 0.12, 0.12, cHot, wTrA, wTrC, 2.2, 2.3, VFX_SPACE_WAVE, 4.5)
+                        placeCurvedArc(w.cf, r1, spin * 1.4 + math.pi, math.pi, 0.03, 0.03, bw * 1.05, bw * 1.05, 0.12, 0.12, cHot, wTrA, wTrC, 2.2, 2.3, VFX_SPACE_WAVE, 4.5)
+                        local segs = 16
+                        local prevE = nil
+                        local snapE = math.floor(now * 24)
+                        for i = 0, segs do
+                            local a = (i / segs) * (math.pi * 2) + spin * 0.5
+                            local jag = (i == 0 or i == segs) and 0 or (math.sin(i * 11.7 + snapE * 4.3) * (0.26 * r1))
+                            local rE = math.max(0.25, r1 + jag)
+                            local curE = w.cf:PointToWorldSpace(Vector3.new(math.cos(a) * rE, 0.04, math.sin(a) * rE))
+                            if prevE then
+                                placeBar(prevE, curE, 0.075, 0.032, (i % 2 == 0) and cHot or cWave, transOut)
+                            end
+                            if (i % 4) == 1 then
+                                local aOut = a + math.sin(snapE + i) * 0.25
+                                local fTip = w.cf:PointToWorldSpace(Vector3.new(math.cos(aOut) * (rE * 1.32), 0.06, math.sin(aOut) * (rE * 1.32)))
+                                placeBar(curE, fTip, 0.05, 0.025, cHot, transIn)
+                            end
+                            prevE = curE
+                        end
+                    else
+                        -- Default: Ripple Rings (buttery-smooth volumetric double curved energy rings + crisp luminous inner core)
+                        placeCurvedArc(w.cf, r1, spin, math.pi, 0.02, 0.02, bw * 1.15, bw * 1.15, 0.11, 0.11, cWave, wTrA, wTrC, 2.0, 2.1, VFX_SPACE_WAVE, 2.0)
+                        placeCurvedArc(w.cf, r1, spin + math.pi, math.pi, 0.02, 0.02, bw * 1.15, bw * 1.15, 0.11, 0.11, cWave, wTrA, wTrC, 2.0, 2.1, VFX_SPACE_WAVE, 2.0)
+                        local r2 = r1 * 0.62
+                        placeCurvedArc(w.cf, r2, -spin * 1.2, math.pi, 0.03, 0.03, bw * 0.72, bw * 0.72, 0, 0, cHot, wTrA, wTrC, 1.75, 1.5, COS_GLOW_TEX, 0)
+                        placeCurvedArc(w.cf, r2, -spin * 1.2 + math.pi, math.pi, 0.03, 0.03, bw * 0.72, bw * 0.72, 0, 0, cHot, wTrA, wTrC, 1.75, 1.5, COS_GLOW_TEX, 0)
+                    end
+                    wi = wi + 1
+                end
+            end
+        elseif #extraCos.walkWaves > 0 or extraCos.lastWalkPos then
+            table.clear(extraCos.walkWaves)
+            extraCos.lastWalkPos = nil
+        end
+
+        -- Korblox Right Leg (official R15 902942096 / R6 101851696 client SpecialMesh, 100% restorable)
+        local hasKorblox = false
+        if Config.Cosmetic_Korblox == true then
+            if extraCos.korbloxChar ~= char then restoreKorblox(); extraCos.korbloxChar = char end
+            local r15Up = char:FindFirstChild("RightUpperLeg")
+            local r6Leg = (not r15Up) and char:FindFirstChild("Right Leg") or nil
+            local anchorLeg = r15Up or r6Leg
+            if anchorLeg and anchorLeg:IsA("BasePart") then
+                hasKorblox = true
+                local rigKind = r15Up and "R15" or "R6"
+                local hideList = r15Up and { r15Up, char:FindFirstChild("RightLowerLeg"), char:FindFirstChild("RightFoot") } or { r6Leg }
+                for _, lp in ipairs(hideList) do
+                    if lp and lp:IsA("BasePart") then
+                        if extraCos.korbloxOrig[lp] == nil then extraCos.korbloxOrig[lp] = lp.Transparency end
+                        if lp.Transparency < 1 then pcall(function() lp.Transparency = 1 end) end
+                    end
+                end
+                if not extraCos.korbloxPart or not extraCos.korbloxPart.Parent or extraCos.korbloxRig ~= rigKind then
+                    if extraCos.korbloxPart then pcall(_P.D, extraCos.korbloxPart) end
+                    local kp = Instance.new("Part")
+                    kp.Name = "Nexara_KorbloxLeg"
+                    kp.Size = Vector3.new(1, 2, 1)
+                    kp.Anchored = true
+                    kp.CanCollide = false
+                    kp.CanQuery = false
+                    kp.CanTouch = false
+                    kp.CastShadow = false
+                    kp.Material = Enum.Material.SmoothPlastic
+                    kp.Color = Color3.fromRGB(28, 32, 46)
+                    kp.Parent = folder
+                    local km = Instance.new("SpecialMesh", kp)
+                    km.MeshType = Enum.MeshType.FileMesh
+                    if rigKind == "R15" then
+                        km.MeshId = "rbxassetid://902942096"
+                        km.TextureId = "rbxassetid://902843398"
+                        km.Scale = Vector3.new(1.0, 1.0, 1.0)
+                    else
+                        km.MeshId = "rbxassetid://101851696"
+                        km.TextureId = "rbxassetid://101851254"
+                        km.Scale = Vector3.new(1.0, 1.0, 1.0)
+                    end
+                    extraCos.korbloxPart = kp
+                    extraCos.korbloxMesh = km
+                    extraCos.korbloxRig = rigKind
+                end
+                extraCos.korbloxPart.CFrame = anchorLeg.CFrame
+            end
+        elseif extraCos.korbloxChar ~= nil or extraCos.korbloxPart ~= nil then
+            restoreKorblox()
+        end
+
+        -- Headless (Roblox Headless look, 100% restorable)
+        local hasHeadless = false
+        if Config.Cosmetic_Headless == true then
+            if extraCos.headlessChar ~= char then restoreHeadless(); extraCos.headlessChar = char end
+            local head = char:FindFirstChild("Head")
+            if head and head:IsA("BasePart") then
+                hasHeadless = true
+                if extraCos.headlessOrig[head] == nil then extraCos.headlessOrig[head] = head.Transparency end
+                if head.Transparency < 1 then pcall(function() head.Transparency = 1 end) end
+                for _, ch in ipairs(head:GetChildren()) do
+                    if ch:IsA("Decal") then
+                        if extraCos.headlessOrig[ch] == nil then extraCos.headlessOrig[ch] = ch.Transparency end
+                        if ch.Transparency < 1 then pcall(function() ch.Transparency = 1 end) end
+                    end
+                end
+            end
+        elseif extraCos.headlessChar ~= nil then
+            restoreHeadless()
+        end
+
+        -- Body Aura (8 AAA anime volumetric styles: LockedToPart torso glow + verified VFX particles + volumetric God-Ray Beams & curved slash ribbons)
+        local hasBodyAura = false
+        if Config.Cosmetic_BodyAura == true then
+            hasBodyAura = true
+            local styleName = tostring(Config.Cosmetic_AuraStyle or "Sakura Mist")
+            local pr = AURA_PRESETS[styleName] or AURA_PRESETS["Sakura Mist"]
+            if not extraCos.auraHost or not extraCos.auraHost.Parent then
+                local ah = Instance.new("Part")
+                ah.Name = "Nexara_BodyAuraHost"
+                ah.Size = Vector3.new(2.0, 3.8, 2.0)
+                ah.Transparency = 1
+                ah.Anchored = true
+                ah.CanCollide = false
+                ah.CanQuery = false
+                ah.CanTouch = false
+                ah.CastShadow = false
+                ah.Massless = true
+                ah.Parent = folder
+
+                local em0 = Instance.new("ParticleEmitter", ah)
+                em0.Name = "AuraTorsoGlow"
+                em0.Texture = COS_AURA_TEX
+                em0.LockedToPart = true
+                em0.Rate = 7
+                em0.Speed = NR(0.02, 0.08)
+                em0.Lifetime = NR(0.85, 1.25)
+                em0.RotSpeed = NR(-28, 28)
+                em0.LightEmission = 1
+                em0.LightInfluence = 0
+                em0.ZOffset = -0.85
+                em0.Transparency = NS({
+                    NSK(0, 0.96),
+                    NSK(0.32, 0.52),
+                    NSK(0.68, 0.62),
+                    NSK(1, 1),
+                })
+
+                local em1 = Instance.new("ParticleEmitter", ah)
+                em1.Name = "AuraMist"
+                em1.Texture = pr.tex1
+                em1.EmissionDirection = Enum.NormalId.Top
+                em1.SpreadAngle = Vector2.new(42, 42)
+                em1.LightInfluence = 0
+                em1.ZOffset = -0.25
+                em1.Transparency = NS({
+                    NSK(0, 0.90),
+                    NSK(0.24, 0.34),
+                    NSK(0.72, 0.60),
+                    NSK(1, 1),
+                })
+
+                local em2 = Instance.new("ParticleEmitter", ah)
+                em2.Name = "AuraSparks"
+                em2.Texture = pr.tex2
+                em2.EmissionDirection = Enum.NormalId.Top
+                em2.SpreadAngle = Vector2.new(60, 60)
+                em2.LightEmission = 1
+                em2.LightInfluence = 0
+                em2.ZOffset = 0.25
+                em2.Transparency = NS({
+                    NSK(0, 0.12),
+                    NSK(0.65, 0.32),
+                    NSK(1, 1),
+                })
+
+                extraCos.auraHost = ah
+                extraCos.auraGlow = em0
+                extraCos.auraMist = em1
+                extraCos.auraSpark = em2
+                extraCos.auraLastKey = nil
+            end
+            extraCos.auraHost.CFrame = hrp.CFrame
+            local isRb = (Config.Cosmetic_Rainbow == true)
+            local c1, c2 = pr.c1, pr.c2
+            if isRb then
+                c1 = Color3.fromHSV((now * 0.22) % 1, 0.80, 1)
+                c2 = Color3.fromHSV((now * 0.22 + 0.18) % 1, 0.65, 1)
+            end
+            local needStyle = (extraCos.auraLastKey ~= styleName) or (isRb and (now - extraCos.auraLastColClk) >= 0.08)
+            if needStyle then
+                extraCos.auraLastKey = styleName
+                extraCos.auraLastColClk = now
+                local em0, em1, em2 = extraCos.auraGlow, extraCos.auraMist, extraCos.auraSpark
+                em0.Color = ColorSequence.new(c2, c1)
+                em0.Size = NS({ NSK(0, pr.glowSz[1]), NSK(0.5, pr.glowSz[2]), NSK(1, pr.glowSz[1] * 0.85) })
+                em0.Enabled = true
+
+                em1.Texture = pr.tex1
+                em1.Color = ColorSequence.new(c1, c2)
+                em1.Rate = pr.r1
+                em1.Speed = NR(pr.spd1[1], pr.spd1[2])
+                em1.Size = NS(pr.sz1[1], pr.sz1[2])
+                em1.Lifetime = NR(pr.life1[1], pr.life1[2])
+                em1.Drag = pr.drag
+                em1.Acceleration = pr.acc
+                em1.RotSpeed = NR(pr.rot[1], pr.rot[2])
+                em1.LightEmission = pr.le1
+                em1.Enabled = true
+
+                em2.Texture = pr.tex2
+                em2.Color = ColorSequence.new(c2, c1)
+                em2.Rate = pr.r2
+                em2.Speed = NR(pr.spd2[1], pr.spd2[2])
+                em2.Size = NS(pr.sz2[1], pr.sz2[2])
+                em2.Lifetime = NR(pr.life2[1], pr.life2[2])
+                em2.Drag = pr.drag
+                em2.Acceleration = pr.acc * 0.8
+                em2.RotSpeed = NR(pr.rot[1] * 1.4, pr.rot[2] * 1.4)
+                em2.LightEmission = 1
+                em2.Enabled = true
+            elseif not extraCos.auraMist.Enabled then
+                extraCos.auraGlow.Enabled = true
+                extraCos.auraMist.Enabled = true
+                extraCos.auraSpark.Enabled = true
+            end
+            -- Soft PointLight ambient glow matching aura style
+            if not glowLightPos then
+                glowLightPos = hrp.Position + Vector3.new(0, 0.25, 0)
+                glowLightCol = c1
+                glowLightRange = 9.5
+                glowLightBright = 1.35
+                setCosGlowLight(folder, glowLightPos, glowLightCol, glowLightRange, glowLightBright)
+            end
+            -- 8 distinct volumetric Beam + geometric anime auras (skipping 3D beams only in 1st person to keep camera clean)
+            if not isFirstPerson then
+                local cPosA = hrp.Position
+                local baseCF = CFrame.new(cPosA)
+                local rayA, rayC = extraCos.rayTransA, extraCos.rayTransC
+                local ribA, ribC = extraCos.ribTransA, extraCos.ribTransC
+
+                if styleName == "Sakura Mist" then
+                    -- Ref-2 style dual curved translucent sakura wind ribbons + soft blossom light rays + drifting petals
+                    for rIdx = 1, 2 do
+                        local dir = (rIdx == 1) and 1 or -1
+                        local cfR = baseCF * CFrame.Angles(rIdx == 1 and 0.26 or -0.24, now * (rIdx == 1 and 2.1 or -1.7), rIdx == 1 and 0.16 or -0.18)
+                        local rad = (rIdx == 1) and 2.35 or 1.95
+                        placeCurvedArc(cfR, rad, 0, 2.75 * dir, -0.85, 0.55, 0.95, 0.55, 0.14, 0.06, (rIdx == 1) and c1 or c2, ribA, ribC, 2.1, 2.2, VFX_SPACE_WAVE, 2.2 * dir)
+                    end
+                    local camRight = cam.CFrame.RightVector
+                    local camUp = cam.CFrame.UpVector
+                    for i = 1, 6 do
+                        local a = now * 0.35 + (i / 6) * (math.pi * 2)
+                        local d = (camRight * math.cos(a) + camUp * math.sin(a)).Unit
+                        local len = 2.6 + math.sin(now * 2.2 + i * 1.4) * 0.65
+                        placePlasmaBeam(CFrame.new(cPosA + d * 0.25), CFrame.new(cPosA + d * len), 0.36, 1.55, 0, 0, 0, 0, c2, rayA, rayC, 1.55, 1.2, COS_GLOW_TEX, 0)
+                    end
+                    for pIdx = 1, 6 do
+                        local a = now * 1.9 + (pIdx / 6) * (math.pi * 2)
+                        local r = 2.1 + math.sin(now * 2.4 + pIdx) * 0.32
+                        local y = math.sin(now * 1.7 + pIdx * 1.3) * 1.4
+                        local pCF = CFrame.new(cPosA.X + math.cos(a) * r, cPosA.Y + y, cPosA.Z + math.sin(a) * r) * CFrame.Angles(now * 2.1 + pIdx, a, 0.6)
+                        placePlate(pCF, Vector3.new(0.26, 0.035, 0.15), (pIdx % 2 == 0) and c2 or c1, 0.14, Enum.Material.Neon)
+                    end
+                elseif styleName == "Abyssal Flame" then
+                    -- 4 ascending blazing curved flame-vortex ribbons + 6 upward volcanic flare shafts
+                    for sIdx = 1, 4 do
+                        local dir = (sIdx % 2 == 0) and 1 or -1
+                        local a0 = now * 3.4 * dir + (sIdx / 4) * (math.pi * 2)
+                        local rad = (sIdx % 2 == 0) and 2.15 or 1.75
+                        local col = (sIdx % 2 == 0) and c2 or c1
+                        placeCurvedArc(baseCF, rad, a0, 2.55 * dir, -2.05, 1.65, 1.05, 0.35, 0.18, 0.04, col, ribA, ribC, 2.35, 2.4, VFX_SPACE_WAVE, 3.2 * dir)
+                    end
+                    for fIdx = 1, 6 do
+                        local a = now * 1.2 + (fIdx / 6) * (math.pi * 2)
+                        local p0 = Vector3.new(cPosA.X + math.cos(a) * 1.15, cPosA.Y - 1.9, cPosA.Z + math.sin(a) * 1.15)
+                        local sway = math.sin(now * 5.2 + fIdx * 1.7) * 0.45
+                        local h = 3.2 + math.sin(now * 3.8 + fIdx * 2.1) * 0.9
+                        local p1 = Vector3.new(cPosA.X + math.cos(a + 0.35) * (1.7 + sway), cPosA.Y - 1.9 + h, cPosA.Z + math.sin(a + 0.35) * (1.7 + sway))
+                        placePlasmaBeam(CFrame.new(p0), CFrame.new(p1), 0.48, 1.55, 0.12, 0.04, 0, 0, (fIdx % 2 == 0) and c2 or c1, rayA, rayC, 1.9, 2.0, COS_GLOW_TEX, 0)
+                    end
+                elseif styleName == "Celestial Gold" then
+                    -- Ref-1 & Ref-3 golden volumetric God-Ray sunburst (12 radiating flaring sunbeams!) + dual curved angelic sanctuary ribbons
+                    local camRight = cam.CFrame.RightVector
+                    local camUp = cam.CFrame.UpVector
+                    local camBack = cam.CFrame.LookVector * 0.35
+                    for i = 1, 12 do
+                        local a = now * 0.45 + (i / 12) * (math.pi * 2)
+                        local d = (camRight * math.cos(a) + camUp * math.sin(a) + camBack).Unit
+                        local pulse = math.sin(now * 2.6 + i * 1.9)
+                        local len = ((i % 2 == 0) and 4.4 or 3.1) + pulse * 0.75
+                        local wTip = ((i % 2 == 0) and 2.15 or 1.45) + pulse * 0.25
+                        placePlasmaBeam(
+                            CFrame.new(cPosA + d * 0.22),
+                            CFrame.new(cPosA + d * len),
+                            0.36, wTip, 0.12, 0.32, 0, 0,
+                            (i % 2 == 0) and c1 or c2,
+                            rayA, rayC, 2.15, 2.35, COS_GLOW_TEX, 0
+                        )
+                    end
+                    for gIdx = 1, 2 do
+                        local gCF = baseCF * CFrame.Angles(gIdx == 1 and 0.62 or -0.62, now * (gIdx == 1 and 1.7 or -1.4), math.sin(now) * 0.2)
+                        placeCurvedArc(gCF, 2.35, 0, math.pi, 0, 0, 0.62, 0.62, 0.10, 0.10, gIdx == 1 and c1 or c2, extraCos.ringTrans, ribC, 1.9, 2.0, VFX_SPACE_WAVE, 1.8)
+                        placeCurvedArc(gCF, 2.35, math.pi, math.pi, 0, 0, 0.62, 0.62, 0.10, 0.10, gIdx == 1 and c1 or c2, extraCos.ringTrans, ribC, 1.9, 2.0, VFX_SPACE_WAVE, 1.8)
+                    end
+                elseif styleName == "Frost Nova" then
+                    -- 8 sharp crystalline volumetric ice-shard rays + sweeping frost waist ribbon + 6 spinning glacial crystal shards
+                    local camRight = cam.CFrame.RightVector
+                    local camUp = cam.CFrame.UpVector
+                    for i = 1, 8 do
+                        local a = -now * 0.55 + (i / 8) * (math.pi * 2)
+                        local d = (camRight * math.cos(a) + camUp * math.sin(a)).Unit
+                        local len = ((i % 2 == 0) and 4.1 or 2.95) + math.sin(now * 2.4 + i) * 0.55
+                        placePlasmaBeam(CFrame.new(cPosA + d * 0.25), CFrame.new(cPosA + d * len), 0.34, 1.55, 0.10, 0.24, 0, 0, (i % 2 == 0) and c1 or c2, rayA, rayC, 2.0, 2.2, VFX_WIND_SHARD, 0)
+                    end
+                    placeCurvedArc(baseCF, 2.25, now * 1.9, 2.85, -0.55, -0.15, 0.85, 0.55, 0.12, 0.06, c1, ribA, ribC, 2.0, 2.1, VFX_SPACE_WAVE, 2.4)
+                    placeCurvedArc(baseCF, 2.25, now * 1.9 + math.pi, 2.85, -0.15, -0.55, 0.85, 0.55, 0.12, 0.06, c2, ribA, ribC, 2.0, 2.1, VFX_SPACE_WAVE, 2.4)
+                    for sIdx = 1, 6 do
+                        local a = -now * 1.8 + (sIdx / 6) * (math.pi * 2)
+                        local y = math.sin(now * 2.6 + sIdx * 1.1) * 1.3
+                        local sCF = CFrame.new(cPosA.X + math.cos(a) * 2.05, cPosA.Y + y, cPosA.Z + math.sin(a) * 2.05) * CFrame.Angles(0, a + now * 3, math.pi * 0.25)
+                        placePlate(sCF, Vector3.new(0.24, 0.52, 0.07), (sIdx % 2 == 0) and c2 or c1, 0.18, Enum.Material.Neon)
+                    end
+                elseif styleName == "Cyber Matrix" then
+                    -- 3 bobbing holographic scrolling energy bands + 6 vertical digital light-pillar beams
+                    for lv = 1, 3 do
+                        local dir = (lv % 2 == 0) and -1 or 1
+                        local yOff = -1.65 + (lv - 1) * 1.60 + math.sin(now * 2.6 + lv * 1.4) * 0.35
+                        local rad = 2.15 + (lv == 2 and 0.32 or 0)
+                        local col = (lv == 2) and c2 or c1
+                        local a0 = now * 2.8 * dir + lv * 1.1
+                        placeCurvedArc(baseCF, rad, a0, 2.65 * dir, yOff, yOff, 0.68, 0.68, 0.12, 0.12, col, ribA, ribC, 2.15, 2.25, VFX_SPACE_WAVE, 3.6 * dir)
+                        placeCurvedArc(baseCF, rad, a0 + math.pi, 2.65 * dir, yOff, yOff, 0.68, 0.68, 0.12, 0.12, col, ribA, ribC, 2.15, 2.25, VFX_SPACE_WAVE, 3.6 * dir)
+                    end
+                    for pIdx = 1, 6 do
+                        local a = now * 0.9 + (pIdx / 6) * (math.pi * 2)
+                        local h = 2.0 + math.sin(now * 4.5 + pIdx * 1.9) * 1.1
+                        local p0 = Vector3.new(cPosA.X + math.cos(a) * 2.35, cPosA.Y - 2.1, cPosA.Z + math.sin(a) * 2.35)
+                        local p1 = Vector3.new(p0.X, cPosA.Y - 2.1 + h, p0.Z)
+                        placePlasmaBeam(CFrame.new(p0), CFrame.new(p1), 0.34, 0.52, 0.08, 0.04, 0, 0, (pIdx % 2 == 0) and c2 or c1, rayA, rayC, 1.9, 2.0, COS_GLOW_TEX, 0)
+                    end
+                elseif styleName == "Blood Moon" then
+                    -- Ref-2 signature sweeping crimson/magenta curved slash ribbons wrapping waist & ankles + wide tilted Blood-Moon crescent arc
+                    for rIdx = 1, 3 do
+                        local spd = (rIdx == 1) and 3.6 or ((rIdx == 2) and -2.9 or 4.2)
+                        local rad = (rIdx == 1) and 2.55 or ((rIdx == 2) and 2.15 or 1.85)
+                        local y0 = (rIdx == 1) and -1.35 or ((rIdx == 2) and -0.45 or -1.75)
+                        local y1 = (rIdx == 1) and -0.25 or ((rIdx == 2) and 0.65 or -0.95)
+                        local cfS = baseCF * CFrame.Angles(rIdx == 2 and -0.22 or 0.16, 0, rIdx == 1 and 0.14 or -0.14)
+                        local dir = (spd >= 0) and 1 or -1
+                        placeCurvedArc(cfS, rad, now * spd + rIdx * 2.1, 2.95 * dir, y0, y1, 1.35, 0.45, 0.20, 0.05, (rIdx == 2) and c2 or c1, ribA, ribC, 2.45, 2.5, VFX_SPACE_WAVE, 3.0 * dir)
+                    end
+                    local mCF = CFrame.new(cPosA + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0.55, now * 1.4, -0.28)
+                    placeCurvedArc(mCF, 2.65, -1.35, 2.70, 0, 0, 0.85, 0.85, 0.16, 0.16, c2, ribA, ribC, 2.2, 2.4, COS_GLOW_TEX, 0)
+                elseif styleName == "Starlight Galaxy" then
+                    -- Ref-1 & Ref-3 exact violet-lavender volumetric God-Ray light burst (14 soft flaring rays!) + inclined curved cosmic galaxy spiral
+                    local camRight = cam.CFrame.RightVector
+                    local camUp = cam.CFrame.UpVector
+                    local camBack = cam.CFrame.LookVector * 0.4
+                    for i = 1, 14 do
+                        local a = now * 0.38 + (i / 14) * (math.pi * 2)
+                        local d = (camRight * math.cos(a) + camUp * math.sin(a) + camBack).Unit
+                        local pulse = math.sin(now * 2.4 + i * 1.65)
+                        local len = ((i % 3 == 0) and 4.8 or ((i % 2 == 0) and 3.8 or 2.9)) + pulse * 0.72
+                        local wTip = ((i % 3 == 0) and 2.30 or 1.65) + pulse * 0.25
+                        placePlasmaBeam(
+                            CFrame.new(cPosA + d * 0.20),
+                            CFrame.new(cPosA + d * len),
+                            0.42, wTip, 0.14, 0.36, 0, 0,
+                            (i % 2 == 0) and c2 or c1,
+                            rayA, rayC, 2.15, 2.35, COS_GLOW_TEX, 0
+                        )
+                    end
+                    local galCF = baseCF * CFrame.Angles(0.42, now * 1.5, 0.18)
+                    placeCurvedArc(galCF, 2.45, 0, 2.85, -0.2, 0.2, 0.80, 0.40, 0.10, 0.04, c1, ribA, ribC, 1.9, 2.0, VFX_SPACE_WAVE, 1.9)
+                    placeCurvedArc(galCF, 2.45, math.pi, 2.85, 0.2, -0.2, 0.80, 0.40, 0.10, 0.04, c2, ribA, ribC, 1.9, 2.0, VFX_SPACE_WAVE, 1.9)
+                else
+                    -- Void Lightning: twin dark-violet swirling plasma containment ribbons + 6 crackling white-violet volumetric lightning beams + jagged forks
+                    placeCurvedArc(baseCF, 2.15, now * 2.8, math.pi, -1.75, -1.75, 0.90, 0.90, 0.14, 0.14, c1, extraCos.ringTrans, ribC, 2.2, 2.3, VFX_SPACE_WAVE, 3.2)
+                    placeCurvedArc(baseCF, 2.15, now * 2.8 + math.pi, math.pi, -1.75, -1.75, 0.90, 0.90, 0.14, 0.14, c1, extraCos.ringTrans, ribC, 2.2, 2.3, VFX_SPACE_WAVE, 3.2)
+                    placeCurvedArc(baseCF, 2.05, -now * 2.6, math.pi, 1.75, 1.75, 0.78, 0.78, 0.12, 0.12, c2, extraCos.ringTrans, ribC, 2.1, 2.2, VFX_SPACE_WAVE, -3.2)
+                    placeCurvedArc(baseCF, 2.05, -now * 2.6 + math.pi, math.pi, 1.75, 1.75, 0.78, 0.78, 0.12, 0.12, c2, extraCos.ringTrans, ribC, 2.1, 2.2, VFX_SPACE_WAVE, -3.2)
+                    local snapT = math.floor(now * 18)
+                    for bIdx = 1, 4 do
+                        local baseA = now * 2.2 + (bIdx / 4) * (math.pi * 2)
+                        local prevL = nil
+                        local pStart, pEnd = nil, nil
+                        for k = 0, 5 do
+                            local u = k / 5
+                            local jit = (k == 0 or k == 5) and 0 or (math.sin(snapT * 7.3 + bIdx * 13 + k * 9.1) * 0.46)
+                            local ang = baseA + jit * 0.5
+                            local rad = 2.05 + jit * 0.65
+                            local pt = Vector3.new(cPosA.X + math.cos(ang) * rad, cPosA.Y - 1.75 + u * 3.5, cPosA.Z + math.sin(ang) * rad)
+                            if k == 0 then pStart = pt elseif k == 5 then pEnd = pt end
+                            if prevL then placeBar(prevL, pt, 0.065, 0.065, (k % 2 == 0) and c2 or c1, 0.06) end
+                            prevL = pt
+                        end
+                        if pStart and pEnd then
+                            placePlasmaBeam(CFrame.new(pStart), CFrame.new(pEnd), 0.72, 0.72, 0, 0, 0, 0, c1, ribA, ribC, 2.1, 1.8, COS_GLOW_TEX, 0)
+                        end
+                    end
+                end
+            end
+        elseif extraCos.auraHost and extraCos.auraMist and extraCos.auraMist.Enabled then
+            hideBodyAura(false)
+        end
+
         hideFromBars(usedBars + 1)
         activeBars = usedBars
         hideFromBeams(usedBeams + 1)
@@ -17804,7 +19744,7 @@ do
         if not usedHaloFx then hideHaloFx() end
         if not usedCircleFx then hideCircleFx() end
         local hasBodyFx = stepBodyChams(char, now)
-        local hasAny = (usedBars > 0) or (usedBeams > 0) or (usedFeathers > 0) or (usedWedges > 0) or (activeOrbs > 0) or hasBodyFx
+        local hasAny = (usedBars > 0) or (usedBeams > 0) or (usedFeathers > 0) or (usedWedges > 0) or (activeOrbs > 0) or hasBodyFx or hasKorblox or hasHeadless or hasBodyAura
         if not hasAny and cosFolder and cosFolder.Parent ~= nil then
             pcall(function() cosFolder.Parent = nil end)
         end
