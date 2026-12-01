@@ -3694,12 +3694,13 @@ local function CreateNexaraCustomUI(ctx)
     end)()
 
     ;(function()
-    local VALID_LANGS = { EN = true, TH = true, RU = true, PT = true }
+    local VALID_LANGS = { EN = true, TH = true, RU = true, PT = true, ES = true }
     local LANG_LIST = {
         { code = "EN", name = "English" },
         { code = "TH", name = "ไทย" },
         { code = "RU", name = "Русский" },
         { code = "PT", name = "Português" },
+        { code = "ES", name = "Español" },
     }
     local initLang = VALID_LANGS[Config.UI_Language] and Config.UI_Language or "EN"
 
@@ -3794,6 +3795,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Boost"] = "บูสต์",
         ["Speed Boost"] = "วิ่งไวถาวร (Speed Boost)",
         ["No Turn Slow"] = "เลี้ยวไม่สโลว์ (No Turn Slow)",
+    ["Walk While Knocked"] = "เดินตอนล้ม (God Mode)",
         ["Flowstate"] = "ข้ามไว (Flowstate)",
         ["Cooldown"] = "คูลดาวน์",
         ["Auto Dodge"] = "หลบสกิลออโต้",
@@ -3884,6 +3886,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Backwards Look"] = "หันหลังหลอก",
         ["Movement"] = "การเคลื่อนไหว",
         ["Moonwalk"] = "มูนวอล์ค",
+        ["Moonwalk Speed"] = "ความเร็วมูนวอล์ค",
         ["Anti Fall Slow"] = "กันสโลว์ตกที่สูง",
         ["Killer Distance"] = "ระยะฆาตกร",
         ["Dead Hard"] = "พุ่งตัวสั้น (Dead Hard)",
@@ -4041,6 +4044,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Spectator List"] = "รายชื่อคนดูจอ",
         ["Watermark (FPS & Ping)"] = "กรอบแคปซูล (FPS & Ping)",
         ["Auto Execute"] = "รันอัตโนมัติ (ข้ามเซิร์ฟ)",
+        ["Anti Staff / CC (Auto Hop)"] = "กันแอดมิน / CC (ย้ายเซิร์ฟออโต้)",
         ["Hit Log"] = "แจ้งเตือนการตี",
         ["Auto Save Config"] = "เซฟคอนฟิกอัตโนมัติ",
         ["Autoload mode"] = "โหลดคอนฟิกอัตโนมัติ",
@@ -4052,6 +4056,64 @@ local function CreateNexaraCustomUI(ctx)
         ["Server Hop"] = "ย้ายเซิร์ฟเวอร์",
         ["Same Region First"] = "หาโซนเดียวกันก่อน",
         ["Hop Server (Starting Soon)"] = "ย้ายเซิร์ฟ (หาห้องใกล้เริ่ม)",
+        ["Auto & Utility"] = "ออโต้และเครื่องมือ",
+        ["Sky & World"] = "ท้องฟ้าและแมพ",
+        ["No Slow Vault"] = "ข้ามไวตลอด (ไม่ข้ามช้า)",
+        ["Vault Speed Boost"] = "เร่งความเร็วตอนข้าม",
+        ["Quick Recovery (Vault Boost)"] = "Quick Recovery (เร่งสปีดหลังข้าม)",
+        ["Vault Boost Cooldown"] = "คูลดาวน์เร่งสปีดหลังข้าม",
+        ["Perfect Landing (Drop Boost)"] = "Perfect Landing (เร่งสปีดหลังตกสูง)",
+        ["Drop Boost Cooldown"] = "คูลดาวน์เร่งสปีดหลังตกสูง",
+        ["Flowstate (Gen Boost)"] = "Flowstate (เร่งซ่อมเครื่อง)",
+        ["No Fall Stun"] = "ตกจากที่สูงไม่สโลว์",
+        ["Fake Backwards"] = "หันหลังหลอกคิลเลอร์",
+        ["Run While Downed"] = "เดิน/วิ่งตอนล้ม (God Mode)",
+        ["Auto Drop Pallet"] = "ล้มไม้อัตโนมัติ",
+        ["TP to Pallet"] = "วาปไปล้มไม้",
+        ["Trigger Distance"] = "ระยะที่เริ่มทำงาน",
+        ["Hook Silent Aim"] = "ล็อกเป้าตะขอ Butcher",
+        ["Lunge Aim Lock"] = "ล็อกเป้าตอนพุ่งฟัน",
+        ["Adjust camera zoom & stretched view"] = "ปรับมุมมองกว้าง (FOV) และภาพยืดหน้าจอ",
+        ["Show who the Killer is before match starts"] = "แสดงชื่อคิลเลอร์ล่วงหน้าก่อนเริ่มเกม",
+        ["Walk through the Killer without body-blocking"] = "เดินทะลุตัวคิลเลอร์ไม่ติดชน",
+        ["Freeze server position while moving freely"] = "ค้างตำแหน่งบนเซิร์ฟเวอร์แล้วเดินหลอกได้อิสระ",
+        ["Copy another player's avatar locally"] = "คัดลอกชุดตัวละครคนอื่นมาใส่ (เห็นเฉพาะเรา)",
+        ["Auto-hit Generator & Bear Trap skill checks"] = "กดสกิลเช็กซ่อมเครื่องและกับดักหมีอัตโนมัติ",
+        ["Auto-aim flashlight & show blind progress"] = "ล็อกไฟฉายใส่หน้าคิลเลอร์พร้อมแถบบอกสถานะตาบอด",
+        ["Auto-aim & spin Riot Shield toward Killer"] = "หันและหมุนโล่รับการโจมตีคิลเลอร์อัตโนมัติ",
+        ["DBD-style third-person camera presets"] = "พรีเซ็ตมุมกล้องสไตล์ DBD",
+        ["Fine-tune distance, lag & camera offset"] = "ปรับระยะห่าง ความหน่วง และตำแหน่งกล้อง",
+        ["Force fast vaults & speed up vault animation"] = "บังคับข้ามไวตลอดและเร่งความเร็วท่าข้าม",
+        ["Trigger perk speed boosts without equipping them"] = "ได้บัฟความเร็วเหมือนใส่ Perk โดยไม่ต้องพก",
+        ["Automatically dodge Killer projectiles & slashes"] = "ก้มหลบและพุ่งหลบสกิลคิลเลอร์อัตโนมัติ",
+        ["Survivor juke, speed & movement helpers"] = "ตัวช่วยจู๊ค เดินถอยหลัง และความเร็วฝั่ง Survivor",
+        ["Auto-drop nearby pallets when Killer is close"] = "ล้มไม้ใกล้ตัวอัตโนมัติเมื่อคิลเลอร์เข้าใกล้",
+        ["Press keybind to dash forward quickly"] = "กดปุ่มเพื่อพุ่งตัวไปข้างหน้าอย่างรวดเร็ว",
+        ["Aim assist for Butcher's hook throw"] = "ช่วยเล็งตะขอของ Butcher ให้โดนแม่นขึ้น",
+        ["Lock camera onto Survivors during Dash"] = "ล็อกกล้องตาม Survivor ระหว่างพุ่งสกิล Hidden",
+        ["Killer attack aim, vault & chase speed"] = "ช่วยเล็งตอนพุ่งฟัน ข้ามไว และเพิ่มสปีดไล่ล่า",
+        ["Brighten dark maps & remove fog"] = "เพิ่มความสว่างแมพมืดและลบหมอกออก",
+        ["Custom time of day, brightness & shadows"] = "ปรับเวลา แสงสว่าง และเงาของแมพ",
+        ["Customize map fog density & haze color"] = "ปรับความหนาและสีหมอกในแมพ",
+        ["Replace skybox & cloud appearance"] = "เปลี่ยนท้องฟ้าและก้อนเมฆ",
+        ["Bloom, blur & color grading effects"] = "ปรับแสงฟุ้ง เบลอ และโทนสีภาพ",
+        ["Tint map surfaces & terrain colors"] = "ปรับสีพื้นผิวและภูมิประเทศในแมพ",
+        ["Weather particles & ambient map FX"] = "ปรับเอฟเฟกต์อากาศและบรรยากาศในแมพ",
+        ["Equip local visual halos & headwear"] = "ใส่วงแหวนฮาโลและหมวกประดับ (เห็นเฉพาะเรา)",
+        ["Equip local visual wings on your back"] = "ใส่ปีกประดับด้านหลัง (เห็นเฉพาะเรา)",
+        ["Toggle extra local avatar accessories"] = "เปิด-ปิดของตกแต่งตัวละครเสริม",
+        ["Add glowing ring aura under your feet"] = "ใส่วงเวทเรืองแสงใต้เท้า",
+        ["Add body glow & walking trail effects"] = "ใส่ออร่ารอบตัวและคลื่นแสงตอนเดิน",
+        ["Silent Aim & Aimbot for Twist of Fate dagger"] = "ช่วยเล็งและล็อกเป้าปามีด Twist of Fate",
+        ["FOV circle, smoothness, tracer & hitmarker"] = "วงเล็ง ความนุ่มนวล เส้นเลเซอร์ และเสียงตีโดน",
+        ["Silent Aim, Aimbot & lineup for Veil spears"] = "ช่วยเล็ง ล็อกเป้า และเส้นแนวปาหอก Veil",
+        ["Crosshair, FOV circle, target name & hitmarker"] = "เป้าเล็ง วง FOV ชื่อเป้าหมาย และ Hitmarker",
+        ["Auto-parry incoming Killer swings & attacks"] = "ปัดป้องการโจมตีของคิลเลอร์อัตโนมัติ",
+        ["Choose which Killer skills to auto-parry"] = "เลือกสกิลคิลเลอร์ที่ต้องการให้ปัดป้องอัตโนมัติ",
+        ["Switch to a new server with low/high players"] = "ย้ายไปเซิร์ฟเวอร์ใหม่ตามจำนวนผู้เล่นที่ต้องการ",
+        ["Keybind, Auto Execute, Anti-Staff & UI theme"] = "ตั้งปุ่มเปิดเมนู รันอัตโนมัติ กันแอดมิน และธีม",
+        ["Show hit notifications on screen"] = "แสดงข้อความแจ้งเตือนเมื่อโจมตีโดนบนหน้าจอ",
+        ["Customize UI panel & background colors"] = "ปรับแต่งสีพื้นหลังและแถบเมนูเอง",
     }
 
     local RU_MAP = {
@@ -4103,6 +4165,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Boost"] = "Ускорение",
         ["Speed Boost"] = "Ускорение бега",
         ["No Turn Slow"] = "Без замедл. поворота",
+    ["Walk While Knocked"] = "Ходьба при нокдауне",
         ["Flowstate"] = "Поток (Flowstate)",
         ["Cooldown"] = "Перезарядка",
         ["Auto Dodge"] = "Авто-уворот",
@@ -4193,6 +4256,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Backwards Look"] = "Взгляд назад",
         ["Movement"] = "Движение",
         ["Moonwalk"] = "Мунволк",
+        ["Moonwalk Speed"] = "Скорость мунволка",
         ["Anti Fall Slow"] = "Без замедл. от падения",
         ["Killer Distance"] = "Дистанция убийцы",
         ["Dead Hard"] = "Рывок (Dead Hard)",
@@ -4350,6 +4414,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Spectator List"] = "Список наблюдателей",
         ["Watermark (FPS & Ping)"] = "Водяной знак (FPS/Пинг)",
         ["Auto Execute"] = "Автозапуск (телепорт)",
+        ["Anti Staff / CC (Auto Hop)"] = "Анти-Админ / CC (Авто-смена)",
         ["Hit Log"] = "Лог попаданий",
         ["Auto Save Config"] = "Автосохранение",
         ["Autoload mode"] = "Автозагрузка конфига",
@@ -4361,6 +4426,64 @@ local function CreateNexaraCustomUI(ctx)
         ["Server Hop"] = "Смена сервера",
         ["Same Region First"] = "Сначала свой регион",
         ["Hop Server (Starting Soon)"] = "Найти сервер (скоро старт)",
+        ["Auto & Utility"] = "Авто и Утилиты",
+        ["Sky & World"] = "Небо и Мир",
+        ["No Slow Vault"] = "Всегда быстрый перелаз",
+        ["Vault Speed Boost"] = "Ускорение перелаза",
+        ["Quick Recovery (Vault Boost)"] = "Quick Recovery (ускор. перелаза)",
+        ["Vault Boost Cooldown"] = "Кулдаун ускор. перелаза",
+        ["Perfect Landing (Drop Boost)"] = "Perfect Landing (ускор. падения)",
+        ["Drop Boost Cooldown"] = "Кулдаун ускор. падения",
+        ["Flowstate (Gen Boost)"] = "Flowstate (ускор. генератора)",
+        ["No Fall Stun"] = "Без замедл. падения",
+        ["Fake Backwards"] = "Ложный взгляд назад",
+        ["Run While Downed"] = "Бег в нокдауне",
+        ["Auto Drop Pallet"] = "Авто сброс паллеты",
+        ["TP to Pallet"] = "ТП к паллете",
+        ["Trigger Distance"] = "Дистанция срабатывания",
+        ["Hook Silent Aim"] = "Тихий аим крюка Butcher",
+        ["Lunge Aim Lock"] = "Аим при выпаде",
+        ["Adjust camera zoom & stretched view"] = "Настройка FOV и растяжения экрана",
+        ["Show who the Killer is before match starts"] = "Показать киллера до начала матча",
+        ["Walk through the Killer without body-blocking"] = "Проходить сквозь киллера без блока",
+        ["Freeze server position while moving freely"] = "Заморозить позицию на сервере при движении",
+        ["Copy another player's avatar locally"] = "Копировать скин другого игрока локально",
+        ["Auto-hit Generator & Bear Trap skill checks"] = "Авто-попадание скиллчеков и капканов",
+        ["Auto-aim flashlight & show blind progress"] = "Наведение фонаря и шкала ослепления",
+        ["Auto-aim & spin Riot Shield toward Killer"] = "Поворот щита в сторону киллера",
+        ["DBD-style third-person camera presets"] = "Пресеты камеры в стиле DBD",
+        ["Fine-tune distance, lag & camera offset"] = "Тонкая настройка дистанции и смещения",
+        ["Force fast vaults & speed up vault animation"] = "Всегда быстрый перелаз и ускорение анимации",
+        ["Trigger perk speed boosts without equipping them"] = "Ускорения перков без их экипировки",
+        ["Automatically dodge Killer projectiles & slashes"] = "Авто-уклонение от скиллов киллера",
+        ["Survivor juke, speed & movement helpers"] = "Помощники движения и уворотов выжившего",
+        ["Auto-drop nearby pallets when Killer is close"] = "Авто-сброс ближайшей паллеты у киллера",
+        ["Press keybind to dash forward quickly"] = "Рывок вперед по нажатию клавиши",
+        ["Aim assist for Butcher's hook throw"] = "Помощь прицеливания для крюка Butcher",
+        ["Lock camera onto Survivors during Dash"] = "Захват камеры на выживших во время рывка",
+        ["Killer attack aim, vault & chase speed"] = "Аим выпада, быстрый перелаз и скорость погони",
+        ["Brighten dark maps & remove fog"] = "Осветлить темные карты и убрать туман",
+        ["Custom time of day, brightness & shadows"] = "Настройка времени суток, яркости и теней",
+        ["Customize map fog density & haze color"] = "Настройка плотности и цвета тумана",
+        ["Replace skybox & cloud appearance"] = "Замена неба и облаков",
+        ["Bloom, blur & color grading effects"] = "Эффекты свечения, размытия и цвета",
+        ["Tint map surfaces & terrain colors"] = "Окрашивание поверхностей и земли",
+        ["Weather particles & ambient map FX"] = "Погодные эффекты и частицы карты",
+        ["Equip local visual halos & headwear"] = "Локальные нимбы и головные уборы",
+        ["Equip local visual wings on your back"] = "Локальные крылья за спиной",
+        ["Toggle extra local avatar accessories"] = "Дополнительные локальные аксессуары",
+        ["Add glowing ring aura under your feet"] = "Светящийся магический круг под ногами",
+        ["Add body glow & walking trail effects"] = "Аура тела и след при ходьбе",
+        ["Silent Aim & Aimbot for Twist of Fate dagger"] = "Silent Aim и Aimbot для кинжала Twist of Fate",
+        ["FOV circle, smoothness, tracer & hitmarker"] = "Круг FOV, плавность, лазер и хитмаркер",
+        ["Silent Aim, Aimbot & lineup for Veil spears"] = "Silent Aim, Aimbot и линия броска Veil",
+        ["Crosshair, FOV circle, target name & hitmarker"] = "Прицел, FOV, имя цели и хитмаркер",
+        ["Auto-parry incoming Killer swings & attacks"] = "Авто-парирование ударов киллера",
+        ["Choose which Killer skills to auto-parry"] = "Выбор скиллов киллера для авто-парирования",
+        ["Switch to a new server with low/high players"] = "Переход на другой сервер",
+        ["Keybind, Auto Execute, Anti-Staff & UI theme"] = "Клавиша меню, автозапуск, анти-стафф и тема",
+        ["Show hit notifications on screen"] = "Уведомления о попаданиях на экране",
+        ["Customize UI panel & background colors"] = "Настройка цветов интерфейса",
     }
 
     local PT_MAP = {
@@ -4412,6 +4535,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Boost"] = "Impulso",
         ["Speed Boost"] = "Aumento de velocidade",
         ["No Turn Slow"] = "Sem lentidão ao virar",
+    ["Walk While Knocked"] = "Andar Derrubado",
         ["Flowstate"] = "Fluxo (Flowstate)",
         ["Cooldown"] = "Recarga",
         ["Auto Dodge"] = "Desvio automático",
@@ -4502,6 +4626,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Backwards Look"] = "Olhar para trás",
         ["Movement"] = "Movimento",
         ["Moonwalk"] = "Moonwalk",
+        ["Moonwalk Speed"] = "Velocidade Moonwalk",
         ["Anti Fall Slow"] = "Sem lentidão ao cair",
         ["Killer Distance"] = "Distância do assassino",
         ["Dead Hard"] = "Impulso (Dead Hard)",
@@ -4659,6 +4784,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Spectator List"] = "Lista de espectadores",
         ["Watermark (FPS & Ping)"] = "Marca d'água (FPS/Ping)",
         ["Auto Execute"] = "Auto Executar (teleporte)",
+        ["Anti Staff / CC (Auto Hop)"] = "Anti Staff / CC (Trocar Auto)",
         ["Hit Log"] = "Log de acertos",
         ["Auto Save Config"] = "Salvar config auto",
         ["Autoload mode"] = "Carregar config auto",
@@ -4670,9 +4796,437 @@ local function CreateNexaraCustomUI(ctx)
         ["Server Hop"] = "Trocar servidor",
         ["Same Region First"] = "Mesma região primeiro",
         ["Hop Server (Starting Soon)"] = "Trocar servidor (iniciando)",
+        ["Auto & Utility"] = "Auto e Utilidades",
+        ["Sky & World"] = "Céu e Mundo",
+        ["No Slow Vault"] = "Sem pulo lento",
+        ["Vault Speed Boost"] = "Velocidade de pulo",
+        ["Quick Recovery (Vault Boost)"] = "Quick Recovery (Boost pulo)",
+        ["Vault Boost Cooldown"] = "Recarga boost de pulo",
+        ["Perfect Landing (Drop Boost)"] = "Perfect Landing (Boost queda)",
+        ["Drop Boost Cooldown"] = "Recarga boost de queda",
+        ["Flowstate (Gen Boost)"] = "Flowstate (Boost gerador)",
+        ["No Fall Stun"] = "Sem lentidão ao cair",
+        ["Fake Backwards"] = "Costas falsas (Juke)",
+        ["Run While Downed"] = "Correr Derrubado",
+        ["Auto Drop Pallet"] = "Derrubar pallet auto",
+        ["TP to Pallet"] = "TP para pallet",
+        ["Trigger Distance"] = "Distância de ativação",
+        ["Hook Silent Aim"] = "Silent Aim Gancho Butcher",
+        ["Lunge Aim Lock"] = "Travar mira no golpe",
+        ["Adjust camera zoom & stretched view"] = "Ajuste FOV e tela esticada",
+        ["Show who the Killer is before match starts"] = "Mostra quem é o Killer antes da partida",
+        ["Walk through the Killer without body-blocking"] = "Atravesse o Killer sem colisão",
+        ["Freeze server position while moving freely"] = "Congele sua posição no servidor ao andar",
+        ["Copy another player's avatar locally"] = "Copie a skin de outro jogador localmente",
+        ["Auto-hit Generator & Bear Trap skill checks"] = "Acerte skill checks de gerador e armadilha",
+        ["Auto-aim flashlight & show blind progress"] = "Mira automática na lanterna e barra de cegueira",
+        ["Auto-aim & spin Riot Shield toward Killer"] = "Aponte e gire o escudo para o Killer",
+        ["DBD-style third-person camera presets"] = "Predefinições de câmera estilo DBD",
+        ["Fine-tune distance, lag & camera offset"] = "Ajuste distância, suavidade e posição",
+        ["Force fast vaults & speed up vault animation"] = "Force pulos rápidos e acelere a animação",
+        ["Trigger perk speed boosts without equipping them"] = "Ative boosts de perks sem equipá-los",
+        ["Automatically dodge Killer projectiles & slashes"] = "Desvie automaticamente de ataques do Killer",
+        ["Survivor juke, speed & movement helpers"] = "Auxílios de movimento e juke do Survivor",
+        ["Auto-drop nearby pallets when Killer is close"] = "Derruba pallets quando o Killer se aproxima",
+        ["Press keybind to dash forward quickly"] = "Aperte a tecla para dar dash rápido",
+        ["Aim assist for Butcher's hook throw"] = "Assistência de mira para o gancho do Butcher",
+        ["Lock camera onto Survivors during Dash"] = "Trava a câmera nos Survivors durante o Dash",
+        ["Killer attack aim, vault & chase speed"] = "Mira de golpe, pulo rápido e velocidade",
+        ["Brighten dark maps & remove fog"] = "Ilumine mapas escuros e remova a névoa",
+        ["Custom time of day, brightness & shadows"] = "Personalize horário, brilho e sombras",
+        ["Customize map fog density & haze color"] = "Personalize densidade e cor da névoa",
+        ["Replace skybox & cloud appearance"] = "Troque o céu e a aparência das nuvens",
+        ["Bloom, blur & color grading effects"] = "Efeitos de brilho, desfoque e cores",
+        ["Tint map surfaces & terrain colors"] = "Altere cores das superfícies e terreno",
+        ["Weather particles & ambient map FX"] = "Clima e efeitos ambientais do mapa",
+        ["Equip local visual halos & headwear"] = "Equipe halos e chapéus visuais locais",
+        ["Equip local visual wings on your back"] = "Equipe asas visuais locais nas costas",
+        ["Toggle extra local avatar accessories"] = "Ative acessórios visuais extras",
+        ["Add glowing ring aura under your feet"] = "Adicione círculo mágico sob os pés",
+        ["Add body glow & walking trail effects"] = "Adicione aura corporal e rastro ao andar",
+        ["Silent Aim & Aimbot for Twist of Fate dagger"] = "Silent Aim e Aimbot para a adaga Twist of Fate",
+        ["FOV circle, smoothness, tracer & hitmarker"] = "Círculo FOV, suavidade, laser e hitmarker",
+        ["Silent Aim, Aimbot & lineup for Veil spears"] = "Silent Aim, Aimbot e mira das lanças Veil",
+        ["Crosshair, FOV circle, target name & hitmarker"] = "Mira, círculo FOV, nome do alvo e hitmarker",
+        ["Auto-parry incoming Killer swings & attacks"] = "Aparar automaticamente ataques do Killer",
+        ["Choose which Killer skills to auto-parry"] = "Escolha quais skills do Killer aparar",
+        ["Switch to a new server with low/high players"] = "Troque para outro servidor facilmente",
+        ["Keybind, Auto Execute, Anti-Staff & UI theme"] = "Tecla, Auto Execute, Anti-Staff e tema",
+        ["Show hit notifications on screen"] = "Mostra notificações de acerto na tela",
+        ["Customize UI panel & background colors"] = "Personalize as cores do menu",
     }
 
-    local LANG_MAPS = { TH = TH_MAP, RU = RU_MAP, PT = PT_MAP }
+    local ES_MAP = {
+        ["Search features..."] = "Buscar funciones...",
+        ["Player ESP"] = "ESP Jugadores",
+        ["Survivor"] = "Superviviente",
+        ["Killer"] = "Asesino",
+        ["Objects ESP"] = "ESP Objetos",
+        ["Miscellaneous"] = "Varios",
+        ["General"] = "General",
+        ["Players"] = "Jugadores",
+        ["Lightings"] = "Iluminación",
+        ["World Custom"] = "Mundo",
+        ["Cosmetics"] = "Cosméticos",
+        ["Legit"] = "Legit",
+        ["Parry"] = "Parry",
+        ["Player list"] = "Lista de jugadores",
+        ["Settings"] = "Ajustes",
+        ["Survivor ESP"] = "ESP Supervivientes",
+        ["Killer ESP"] = "ESP Asesino",
+        ["Skeleton"] = "Esqueleto",
+        ["Chams"] = "Chams",
+        ["Cooldowns"] = "Enfriamientos",
+        ["Item Icon"] = "Ícono de objeto",
+        ["Skills & Alerts"] = "Habilidades y alertas",
+        ["Effects"] = "Efectos",
+        ["Generators"] = "Generadores",
+        ["Exit Gates"] = "Puertas de salida",
+        ["Pallets & Vaults"] = "Palés y ventanas",
+        ["Traps & Hazards"] = "Trampas y zombis",
+        ["Camera"] = "Cámara",
+        ["Custom Camera"] = "Cámara personalizada",
+        ["Camera Preset"] = "Preajuste de cámara",
+        ["Position & Angle"] = "Posición y ángulo",
+        ["Lock Distance"] = "Bloquear distancia",
+        ["Wall Collision"] = "Colisión con paredes",
+        ["Shoulder Offset (X)"] = "Desplazamiento hombro (X)",
+        ["Height Offset (Y)"] = "Altura de cámara (Y)",
+        ["Depth Offset (Z)"] = "Distancia de cámara (Z)",
+        ["Reset Custom Camera"] = "Restablecer cámara",
+        ["Movement Lag"] = "Suavizado (DBD)",
+        ["Fast Vault"] = "Salto rápido",
+        ["Vault Speed"] = "Velocidad de salto",
+        ["Fake Perk"] = "Perk falso",
+        ["Quick Recovery"] = "Impulso tras ventana",
+        ["Quick Recovery Cooldown"] = "Enfriamiento Quick Recovery",
+        ["Perfect Landing"] = "Aterrizaje perfecto",
+        ["Perfect Landing Cooldown"] = "Enfriamiento Perfect Landing",
+        ["Boost"] = "Impulso",
+        ["Speed Boost"] = "Aumento de velocidad",
+        ["No Turn Slow"] = "Sin freno al girar",
+    ["Walk While Knocked"] = "Caminar Derribado",
+        ["Flowstate"] = "Flujo (Flowstate)",
+        ["Cooldown"] = "Enfriamiento",
+        ["Auto Dodge"] = "Esquive automático",
+        ["Avatar Copier"] = "Copiar avatar",
+        ["Auto Skill Check"] = "Skill Check automático",
+        ["Flashlight"] = "Linterna",
+        ["Fake Look"] = "Mirada falsa",
+        ["Auto Pallet"] = "Palé automático",
+        ["Warp to Pallet"] = "Teletransporte a palé",
+        ["Combat"] = "Combate",
+        ["Visuals"] = "Visuales",
+        ["Auto Parry"] = "Auto Parry",
+        ["Killer Skills"] = "Habilidades del asesino",
+        ["Menu"] = "Menú",
+        ["Hit Logs"] = "Registro de golpes",
+        ["Configs"] = "Perfiles",
+        ["Enabled"] = "Activado",
+        ["Boxes"] = "Cajas",
+        ["Name"] = "Nombre",
+        ["Distance"] = "Distancia",
+        ["Status"] = "Estado",
+        ["Thickness"] = "Grosor",
+        ["Max Distance"] = "Distancia máx.",
+        ["Fill Opacity"] = "Opacidad interna",
+        ["Name Killer"] = "Nombre del asesino",
+        ["Veil Trajectory"] = "Trayectoria lanza Veil",
+        ["Veil Status HUD"] = "HUD de estado Veil",
+        ["Preview Veil HUD"] = "Vista previa Veil HUD",
+        ["Mask Alert"] = "Alerta de máscara",
+        ["Lobby"] = "Sala",
+        ["Killer Reveal Popup"] = "Mostrar asesino en sala",
+        ["Custom Theme"] = "Tema personalizado",
+        ["Neon Glow"] = "Brillo Neón",
+        ["Theme Preset"] = "Preajuste de tema",
+        ["Background"] = "Fondo del menú",
+        ["Sidebar"] = "Barra lateral",
+        ["Card"] = "Tarjeta",
+        ["Border"] = "Borde",
+        ["Text Color"] = "Color de texto",
+        ["UI Transparency"] = "Transparencia UI",
+        ["Background Image"] = "Imagen de fondo",
+        ["Image Opacity"] = "Opacidad de imagen",
+        ["Reset Theme"] = "Restablecer tema",
+        ["Collision"] = "Colisión",
+        ["No Killer Collision"] = "Atravesar al asesino",
+        ["Desync"] = "Desync",
+        ["Ghost Chams"] = "Chams fantasma",
+        ["Outline Opacity"] = "Opacidad del borde",
+        ["Skill Cooldowns"] = "Enfriamiento skills",
+        ["Icon Size"] = "Tamaño de ícono",
+        ["Custom Red Stain"] = "Luz roja personalizada",
+        ["Attack Range"] = "Alcance de ataque",
+        ["Range Style"] = "Estilo de borde",
+        ["Border Thickness"] = "Grosor del borde",
+        ["Range Opacity"] = "Opacidad del borde",
+        ["Progress"] = "Progreso",
+        ["Tracers"] = "Líneas (Tracers)",
+        ["Pallet Chams"] = "Chams de palé",
+        ["Pallet Name"] = "Nombre de palé",
+        ["Pallet Distance"] = "Dist. de palé",
+        ["Pallet Max Distance"] = "Dist. máx. palé",
+        ["Window Chams"] = "Chams de ventana",
+        ["Window Name"] = "Nombre de ventana",
+        ["Window Distance"] = "Dist. de ventana",
+        ["Window Max Distance"] = "Dist. máx. ventana",
+        ["Bear Trap Chams"] = "Chams de trampa",
+        ["Bear Trap Name"] = "Nombre de trampa",
+        ["Bear Trap Distance"] = "Dist. de trampa",
+        ["Bear Trap Max Distance"] = "Dist. máx. trampa",
+        ["Zombie Chams"] = "Chams de zombi",
+        ["Zombie Name"] = "Nombre de zombi",
+        ["Zombie Distance"] = "Dist. de zombi",
+        ["Zombie Max Distance"] = "Dist. máx. zombi",
+        ["Field of View"] = "Campo de visión (FOV)",
+        ["Stretched Screen"] = "Pantalla estirada",
+        ["Always Fast Vault"] = "Siempre salto rápido",
+        ["Auto Crouch (Abyss Slash)"] = "Agachar auto (Abyss)",
+        ["Auto Dodge (Veil Spear)"] = "Esquive auto (Veil)",
+        ["Enable Copy Avatar"] = "Activar copia de avatar",
+        ["Blur Name"] = "Ocultar nombre",
+        ["Saved Usernames"] = "Nombres guardados",
+        ["Copy Avatar"] = "Copiar avatar",
+        ["Reset Avatar"] = "Restaurar avatar",
+        ["Generator Skill Check"] = "Skill Check generador",
+        ["Bear Trap Skill Check"] = "Skill Check trampa",
+        ["Flashlight Blind Progress"] = "Barra de ceguera",
+        ["Flashlight Lock"] = "Fijar linterna al rostro",
+        ["Backwards Look"] = "Mirar hacia atrás",
+        ["Movement"] = "Movimiento",
+        ["Moonwalk"] = "Moonwalk",
+        ["Moonwalk Speed"] = "Velocidad Moonwalk",
+        ["Anti Fall Slow"] = "Sin freno al caer",
+        ["Killer Distance"] = "Distancia del asesino",
+        ["Dead Hard"] = "Impulso (Dead Hard)",
+        ["Riot Shield"] = "Escudo (Riot Shield)",
+        ["Rotation Changer"] = "Velocidad de giro",
+        ["Turn Speed"] = "Velocidad de giro",
+        ["Speed"] = "Velocidad",
+        ["Riot Shield Aim"] = "Mira del escudo",
+        ["Dash Distance"] = "Distancia del dash",
+        ["Dash Cooldown"] = "Enfriamiento del dash",
+        ["Floating Button"] = "Botón flotante",
+        ["Hook Butcher"] = "Gancho Butcher",
+        ["Dash Lock"] = "Fijar dash M2",
+        ["Lunge Lock"] = "Fijar golpe",
+        ["Lighting"] = "Iluminación",
+        ["Fullbright"] = "Brillo total",
+        ["No Fog"] = "Sin niebla",
+        ["Time & Lighting"] = "Hora y luz",
+        ["Fog & Atmosphere"] = "Niebla y atmósfera",
+        ["Sky & Clouds"] = "Cielo y nubes",
+        ["Post-Processing"] = "Postprocesado",
+        ["World Surfaces & Terrain"] = "Superficies y agua",
+        ["Map Effects"] = "Efectos del mapa",
+        ["Enable Time & Lighting"] = "Activar hora y luz",
+        ["Clock Time"] = "Hora del mapa",
+        ["Brightness"] = "Brillo",
+        ["Exposure"] = "Exposición",
+        ["Diffuse Scale"] = "Luz difusa",
+        ["Specular Scale"] = "Reflejo de objetos",
+        ["Disable Shadows"] = "Desactivar sombras",
+        ["Enable Fog & Atmosphere"] = "Activar niebla",
+        ["Fog Distance"] = "Distancia de niebla",
+        ["Fog Density"] = "Densidad de niebla",
+        ["Atmo Haze"] = "Bruma atmosférica",
+        ["Atmo Glare"] = "Resplandor atmosférico",
+        ["Enable Custom Skybox"] = "Cielo personalizado",
+        ["Skybox Preset"] = "Estilo del cielo",
+        ["Star Count"] = "Cant. de estrellas",
+        ["Show Sun & Moon"] = "Mostrar Sol y Luna",
+        ["Enable Clouds"] = "Activar nubes",
+        ["Cloud Cover"] = "Cobertura de nubes",
+        ["Cloud Density"] = "Densidad de nubes",
+        ["Enable Color Grading"] = "Corrección de color",
+        ["Contrast"] = "Contraste",
+        ["Saturation"] = "Saturación",
+        ["Tint Brightness"] = "Brillo del tono",
+        ["Disable Blur & DoF"] = "Quitar desenfoque",
+        ["Disable Bloom"] = "Quitar brillo (Bloom)",
+        ["Disable SunRays"] = "Quitar rayos solares",
+        ["Smooth World (FPS Boost)"] = "Mundo ligero (+FPS)",
+        ["Hide Scene Particles"] = "Ocultar partículas",
+        ["Custom Water"] = "Agua personalizada",
+        ["Water Transparency"] = "Transparencia del agua",
+        ["Water Wave Size"] = "Tamaño de olas",
+        ["Water Wave Speed"] = "Velocidad de olas",
+        ["Reset World Custom"] = "Restablecer mundo",
+        ["Weather Mode"] = "Clima",
+        ["Weather Intensity"] = "Intensidad del clima",
+        ["Lightning Flash"] = "Relámpagos",
+        ["Screen Vignette"] = "Viñeta en pantalla",
+        ["Custom Bloom"] = "Bloom personalizado",
+        ["Bloom Intensity"] = "Fuerza del Bloom",
+        ["SunRays Boost"] = "Potenciar rayos",
+        ["SunRays Intensity"] = "Fuerza de rayos",
+        ["Personal Lantern"] = "Linterna personal",
+        ["Lantern Range"] = "Alcance de linterna",
+        ["Headwear & Halo"] = "Sombreros y halo",
+        ["Wings"] = "Alas",
+        ["Magic Circle"] = "Círculo mágico",
+        ["Body & Motion FX"] = "Efectos del cuerpo",
+        ["China Hat"] = "Sombrero chino",
+        ["Floating Halo"] = "Halo flotante",
+        ["Demon Horns"] = "Cuernos de demonio",
+        ["Golden Wheel"] = "Rueda dorada",
+        ["Eclipse Moon"] = "Luna eclipse",
+        ["Divine Lotus"] = "Loto divino",
+        ["Seraph Sun"] = "Sol serafín",
+        ["Angelic Light"] = "Luz angelical",
+        ["Dark Reaper"] = "Segador sombrío",
+        ["Celestial Halo"] = "Halo celestial",
+        ["Void Wings"] = "Alas del vacío",
+        ["Crystal Wings"] = "Alas de cristal",
+        ["Dragon Wings"] = "Alas de dragón",
+        ["Butterfly Dream"] = "Alas de mariposa",
+        ["Cyber Wings"] = "Alas cyber",
+        ["Fallen Angel"] = "Ángel caído",
+        ["Starry Wings"] = "Alas estelares",
+        ["Halo Style"] = "Estilo del halo",
+        ["Enable Wings"] = "Activar alas",
+        ["Wing Style"] = "Estilo de alas",
+        ["Wing Size"] = "Tamaño de alas",
+        ["Underfoot Sigil"] = "Sello bajo los pies",
+        ["Sigil Style"] = "Estilo del sello",
+        ["Celestial Zodiac"] = "Zodiaco celestial",
+        ["Sakura Mandala"] = "Mandala Sakura",
+        ["Abyssal Vortex"] = "Vórtice abisal",
+        ["Circle Radius"] = "Radio del círculo",
+        ["Rotate Speed"] = "Velocidad de giro",
+        ["Orbiting Orbs"] = "Orbes orbitales",
+        ["Orbit Style"] = "Estilo orbital",
+        ["Arcane Orbs"] = "Orbes arcanos",
+        ["Will-o'-the-Wisp"] = "Fuego fatuo",
+        ["Magic Book"] = "Grimorio mágico",
+        ["Jump Shockwave"] = "Onda al saltar",
+        ["Walk Wave"] = "Ondas al caminar",
+        ["Walk Wave Style"] = "Estilo de onda",
+        ["Avatar Cosmetics"] = "Avatar (Roblox)",
+        ["Korblox"] = "Korblox (pierna)",
+        ["Headless"] = "Headless (sin cabeza)",
+        ["Body Aura"] = "Aura corporal",
+        ["Aura Style"] = "Estilo de aura",
+        ["Rainbow Chroma"] = "Arcoíris",
+        ["Silent Aim"] = "Mira silenciosa",
+        ["Aimbot"] = "Aimbot",
+        ["FOV Circle"] = "Círculo FOV",
+        ["FOV Radius"] = "Radio FOV",
+        ["Smoothness"] = "Suavidad",
+        ["Laser Tracer"] = "Línea láser",
+        ["Laser Size"] = "Grosor del láser",
+        ["Laser Duration"] = "Duración del láser",
+        ["Hitmarker"] = "Hitmarker",
+        ["Hitmarker Position"] = "Posición Hitmarker",
+        ["Hitmarker Sound"] = "Sonido de impacto",
+        ["Hit Sound Volume"] = "Volumen de impacto",
+        ["Throw Lineup"] = "Guía de lanzamiento",
+        ["Auto Target"] = "Objetivo automático",
+        ["Wall Check"] = "Comprobar pared",
+        ["Crosshair"] = "Mira (Crosshair)",
+        ["Crosshair Size"] = "Tamaño de mira",
+        ["Target Name"] = "Nombre del objetivo",
+        ["Parry Radius"] = "Radio de Parry",
+        ["Radius Circle"] = "Círculo de Parry",
+        ["Circle Style"] = "Estilo del círculo",
+        ["Arcane Rim"] = "Borde arcano",
+        ["Neon Pulse"] = "Pulso neón",
+        ["Starlight Orbit"] = "Órbita estelar",
+        ["Glass Halo"] = "Halo de cristal",
+        ["Classic"] = "Clásico",
+        ["Legit Mode"] = "Modo Legit",
+        ["Anti-Fake (Beta)"] = "Anti-Fake (Beta)",
+        ["Frenzy Slash"] = "Parry Frenzy Slash",
+        ["Shadow Leap"] = "Parry Shadow Leap",
+        ["Dark Severance"] = "Parry Dark Severance",
+        ["Chainsaw Dash"] = "Parry Chainsaw Dash",
+        ["Menu Keybind"] = "Tecla del menú",
+        ["Anti-AFK"] = "Anti-AFK",
+        ["Minimize UI on Start"] = "Minimizar al iniciar",
+        ["Lock GUI"] = "Bloquear GUI",
+        ["UI Accent Color"] = "Color principal",
+        ["Platform Mode"] = "Modo de plataforma",
+        ["UI Font"] = "Fuente de la UI",
+        ["Unload"] = "Descargar script",
+        ["Show Keybinds List"] = "Mostrar teclas",
+        ["Streamer Mode"] = "Modo Streamer",
+        ["Spectator List"] = "Lista de espectadores",
+        ["Watermark (FPS & Ping)"] = "Marca de agua (FPS/Ping)",
+        ["Auto Execute"] = "Auto Ejecutar (teletransporte)",
+        ["Anti Staff / CC (Auto Hop)"] = "Anti Staff / CC (Cambio Auto)",
+        ["Hit Log"] = "Registro de golpes",
+        ["Auto Save Config"] = "Guardar config auto",
+        ["Autoload mode"] = "Cargar config auto",
+        ["Refresh list"] = "Actualizar lista",
+        ["Save"] = "Guardar",
+        ["Load"] = "Cargar",
+        ["Delete"] = "Eliminar",
+        ["Create"] = "Crear",
+        ["Server Hop"] = "Cambiar servidor",
+        ["Same Region First"] = "Misma región primero",
+        ["Hop Server (Starting Soon)"] = "Cambiar servidor (iniciando)",
+        ["Auto & Utility"] = "Auto y Utilidades",
+        ["Sky & World"] = "Cielo y Mundo",
+        ["No Slow Vault"] = "Sin salto lento",
+        ["Vault Speed Boost"] = "Velocidad de salto",
+        ["Quick Recovery (Vault Boost)"] = "Quick Recovery (Boost salto)",
+        ["Vault Boost Cooldown"] = "Recarga boost de salto",
+        ["Perfect Landing (Drop Boost)"] = "Perfect Landing (Boost caída)",
+        ["Drop Boost Cooldown"] = "Recarga boost de caída",
+        ["Flowstate (Gen Boost)"] = "Flowstate (Boost generador)",
+        ["No Fall Stun"] = "Sin freno al caer",
+        ["Fake Backwards"] = "Espalda falsa (Juke)",
+        ["Run While Downed"] = "Correr Derribado",
+        ["Auto Drop Pallet"] = "Tirar pallet auto",
+        ["TP to Pallet"] = "TP al pallet",
+        ["Trigger Distance"] = "Distancia de activación",
+        ["Hook Silent Aim"] = "Silent Aim Gancho Butcher",
+        ["Lunge Aim Lock"] = "Fijar mira en ataque",
+        ["Adjust camera zoom & stretched view"] = "Ajusta FOV y pantalla estirada",
+        ["Show who the Killer is before match starts"] = "Muestra quién es el Killer antes de iniciar",
+        ["Walk through the Killer without body-blocking"] = "Atraviesa al Killer sin colisión",
+        ["Freeze server position while moving freely"] = "Congela tu posición en el servidor al moverte",
+        ["Copy another player's avatar locally"] = "Copia el avatar de otro jugador localmente",
+        ["Auto-hit Generator & Bear Trap skill checks"] = "Acierta skill checks de generador y trampas",
+        ["Auto-aim flashlight & show blind progress"] = "Apunta la linterna y muestra progreso de ceguera",
+        ["Auto-aim & spin Riot Shield toward Killer"] = "Apunta y gira el escudo hacia el Killer",
+        ["DBD-style third-person camera presets"] = "Preajustes de cámara estilo DBD",
+        ["Fine-tune distance, lag & camera offset"] = "Ajusta distancia, suavidad y desplazamiento",
+        ["Force fast vaults & speed up vault animation"] = "Fuerza saltos rápidos y acelera la animación",
+        ["Trigger perk speed boosts without equipping them"] = "Activa boosts de perks sin equiparlos",
+        ["Automatically dodge Killer projectiles & slashes"] = "Esquiva ataques y proyectiles del Killer",
+        ["Survivor juke, speed & movement helpers"] = "Ayudas de movimiento y juke de Survivor",
+        ["Auto-drop nearby pallets when Killer is close"] = "Tira pallets cercanos cuando el Killer se acerca",
+        ["Press keybind to dash forward quickly"] = "Pulsa la tecla para hacer dash hacia adelante",
+        ["Aim assist for Butcher's hook throw"] = "Asistencia de mira para el gancho de Butcher",
+        ["Lock camera onto Survivors during Dash"] = "Fija la cámara en Survivors durante el Dash",
+        ["Killer attack aim, vault & chase speed"] = "Mira de ataque, salto rápido y velocidad",
+        ["Brighten dark maps & remove fog"] = "Ilumina mapas oscuros y quita la niebla",
+        ["Custom time of day, brightness & shadows"] = "Personaliza hora, brillo y sombras",
+        ["Customize map fog density & haze color"] = "Personaliza densidad y color de niebla",
+        ["Replace skybox & cloud appearance"] = "Cambia el cielo y las nubes",
+        ["Bloom, blur & color grading effects"] = "Efectos de brillo, desenfoque y color",
+        ["Tint map surfaces & terrain colors"] = "Cambia colores de superficies y terreno",
+        ["Weather particles & ambient map FX"] = "Clima y efectos ambientales del mapa",
+        ["Equip local visual halos & headwear"] = "Equipa halos y sombreros visuales locales",
+        ["Equip local visual wings on your back"] = "Equipa alas visuales locales en la espalda",
+        ["Toggle extra local avatar accessories"] = "Activa accesorios visuales adicionales",
+        ["Add glowing ring aura under your feet"] = "Añade círculo mágico bajo los pies",
+        ["Add body glow & walking trail effects"] = "Añade aura corporal y estela al caminar",
+        ["Silent Aim & Aimbot for Twist of Fate dagger"] = "Silent Aim y Aimbot para la daga Twist of Fate",
+        ["FOV circle, smoothness, tracer & hitmarker"] = "Círculo FOV, suavidad, láser y hitmarker",
+        ["Silent Aim, Aimbot & lineup for Veil spears"] = "Silent Aim, Aimbot y guía para lanzas Veil",
+        ["Crosshair, FOV circle, target name & hitmarker"] = "Mira, círculo FOV, nombre y hitmarker",
+        ["Auto-parry incoming Killer swings & attacks"] = "Bloquea automáticamente ataques del Killer",
+        ["Choose which Killer skills to auto-parry"] = "Elige qué habilidades del Killer bloquear",
+        ["Switch to a new server with low/high players"] = "Cambia a otro servidor fácilmente",
+        ["Keybind, Auto Execute, Anti-Staff & UI theme"] = "Tecla, Auto Execute, Anti-Staff y tema",
+        ["Show hit notifications on screen"] = "Muestra notificaciones de impacto en pantalla",
+        ["Customize UI panel & background colors"] = "Personaliza los colores de la interfaz",
+    }
+
+    local LANG_MAPS = { TH = TH_MAP, RU = RU_MAP, PT = PT_MAP, ES = ES_MAP }
 
     local function trText(s, lang)
         local map = LANG_MAPS[lang]
@@ -4817,7 +5371,7 @@ local function CreateNexaraCustomUI(ctx)
                 local orig = inst:GetAttribute("Nexara_OrigEN")
                 if not orig then
                     local cur = inst.Text
-                    if type(cur) == "string" and (TH_MAP[cur] or RU_MAP[cur] or PT_MAP[cur] or cur:find("  >  ", 1, true)) then
+                    if type(cur) == "string" and (TH_MAP[cur] or RU_MAP[cur] or PT_MAP[cur] or ES_MAP[cur] or cur:find("  >  ", 1, true)) then
                         orig = cur
                         inst:SetAttribute("Nexara_OrigEN", orig)
                     end
@@ -7769,10 +8323,26 @@ local function CreateNexaraCustomUI(ctx)
         Header.TextSize = 13
         Header.TextColor3 = Theme.TextDim
         Header.TextXAlignment = Enum.TextXAlignment.Left
-        Header.Size = UDim2.new(1, 0, 0, 22)
+        Header.Size = UDim2.new(1, 0, 0, 20)
         Header.BackgroundTransparency = 1
-        Header.LayoutOrder = 0
+        Header.LayoutOrder = -2
         Header.Parent = Card
+
+        if type(cardDesc) == "string" and cardDesc ~= "" then
+            local Desc = Instance.new("TextLabel")
+            Desc.Name = "CardDesc"
+            Desc.Text = cardDesc
+            Desc.Font = Enum.Font.Gotham
+            Desc.TextSize = 11
+            Desc.TextColor3 = Theme.TextMuted or Color3.fromRGB(130, 134, 152)
+            Desc.TextXAlignment = Enum.TextXAlignment.Left
+            Desc.TextWrapped = true
+            Desc.AutomaticSize = Enum.AutomaticSize.Y
+            Desc.Size = UDim2.new(1, 0, 0, 0)
+            Desc.BackgroundTransparency = 1
+            Desc.LayoutOrder = -1
+            Desc.Parent = Card
+        end
 
         local function updateCardSize()
             Card.Size = UDim2.new(1, 0, 0, math.ceil(CardList.AbsoluteContentSize.Y / Theme._getMainScale()) + 22)
@@ -10180,10 +10750,10 @@ local function CreateNexaraCustomUI(ctx)
     end
 
     do
-    local MiscTab = WindowObj:CreateAccordionTab("Miscellaneous", "rbxassetid://7743872758", { "General", "Custom Camera", "Players", "Killer", "Lightings", "World Custom", "Cosmetics" })
+    local MiscTab = WindowObj:CreateAccordionTab("Miscellaneous", "rbxassetid://7743872758", { "Auto & Utility", "Custom Camera", "Survivor", "Killer", "Lighting", "Sky & World", "Cosmetics" })
     local W = {}
 
-    local PlayerCam = WindowObj:CreateModule("Miscellaneous_General", "Left", "Camera", "")
+    local PlayerCam = WindowObj:CreateModule("Miscellaneous_Auto & Utility", "Left", "Camera", "Adjust camera zoom & stretched view")
     W.fov = PlayerCam:AddCheckboxWithSlider("Field of View", Config.CustomFOVEnabled or Config.CustomFOV, 70, 120, math.floor(Config.FOVValue or Config.FOV or 90), "°", "Amount",
         function(v)
             Config.CustomFOV = v
@@ -10221,7 +10791,7 @@ local function CreateNexaraCustomUI(ctx)
         end
     )
 
-    local LobbyMod = WindowObj:CreateModule("Miscellaneous_General", "Right", "Lobby", "")
+    local LobbyMod = WindowObj:CreateModule("Miscellaneous_Auto & Utility", "Right", "Lobby", "Show who the Killer is before match starts")
     W.kReveal = LobbyMod:AddCheckboxWithSlider("Killer Reveal Popup", Config.Alert_KillerReveal ~= false, 50, 150, math.clamp(math.floor(tonumber(Config.Alert_KillerRevealScale) or 100), 50, 150), "%", "Size",
         function(v)
             Config.Alert_KillerReveal = (v == true)
@@ -10237,7 +10807,7 @@ local function CreateNexaraCustomUI(ctx)
         end
     )
 
-    local GeneralColMod = WindowObj:CreateModule("Miscellaneous_General", "Right", "Collision", "")
+    local GeneralColMod = WindowObj:CreateModule("Miscellaneous_Auto & Utility", "Right", "Collision", "Walk through the Killer without body-blocking")
     W.noKCol = GeneralColMod:AddCheckbox("No Killer Collision", Config.NoKillerCollision == true, nil, function(v)
         Config.NoKillerCollision = (v == true)
         if _G.Nexara_SyncNoKillerCollision then
@@ -10245,7 +10815,7 @@ local function CreateNexaraCustomUI(ctx)
         end
     end)
 
-    local DesyncMod = WindowObj:CreateModule("Miscellaneous_General", "Left", "Desync", "")
+    local DesyncMod = WindowObj:CreateModule("Miscellaneous_Auto & Utility", "Left", "Desync", "Freeze server position while moving freely")
     W.survDesync = DesyncMod:AddCheckboxWithKeybind("Desync", Config.Surv_Desync == true, Config.Surv_DesyncKeyCode, function(v)
         Config.Surv_Desync = (v == true)
         if ctx and ctx.SyncDesync then pcall(ctx.SyncDesync) end
@@ -10315,7 +10885,7 @@ local function CreateNexaraCustomUI(ctx)
             if not silentDrop and W.ccPreset then W.ccPreset.Set(name, true) end
         end
 
-        local CCMainMod = WindowObj:CreateModule("Miscellaneous_Custom Camera", "Left", "Custom Camera", "")
+        local CCMainMod = WindowObj:CreateModule("Miscellaneous_Custom Camera", "Left", "Custom Camera", "DBD-style third-person camera presets")
         W.ccEn = CCMainMod:AddCheckbox("Enabled", Config.CustomCam_Enabled, nil, function(v)
             Config.CustomCam_Enabled = (v == true)
             if not v and ctx and ctx.ResetCustomCamera then pcall(ctx.ResetCustomCamera) end
@@ -10337,7 +10907,7 @@ local function CreateNexaraCustomUI(ctx)
             if ConfigSys and ConfigSys.ScheduleAutoSave then ConfigSys.ScheduleAutoSave() end
         end)
 
-        local CCPosMod = WindowObj:CreateModule("Miscellaneous_Custom Camera", "Right", "Position & Angle", "")
+        local CCPosMod = WindowObj:CreateModule("Miscellaneous_Custom Camera", "Right", "Position & Angle", "Fine-tune distance, lag & camera offset")
         W.ccDist = CCPosMod:AddSlider("Distance", 5, 25, math.floor(Config.CustomCam_Distance or 10), " studs", function(v)
             Config.CustomCam_Distance = v
             markCustomPreset()
@@ -10360,8 +10930,8 @@ local function CreateNexaraCustomUI(ctx)
         end)
     end
 
-    local FastVaultMod = WindowObj:CreateModule("Miscellaneous_Players", "Left", "Fast Vault", "")
-    W.fv = FastVaultMod:AddCheckboxWithKeybind("Always Fast Vault", Config.AlwaysFastVault, Config.AlwaysFastVaultKeyCode, function(v)
+    local FastVaultMod = WindowObj:CreateModule("Miscellaneous_Survivor", "Left", "Fast Vault", "Force fast vaults & speed up vault animation")
+    W.fv = FastVaultMod:AddCheckboxWithKeybind("No Slow Vault", Config.AlwaysFastVault, Config.AlwaysFastVaultKeyCode, function(v)
         Config.AlwaysFastVault = (v == true)
         _G.__Nexara_AlwaysFastVault = (v == true)
         if ctx.UpdateKeybindsHUD then pcall(ctx.UpdateKeybindsHUD) end
@@ -10372,7 +10942,7 @@ local function CreateNexaraCustomUI(ctx)
         if ctx.UpdateKeybindsHUD then pcall(ctx.UpdateKeybindsHUD) end
     end, { key = "FastVault_Mob", title = "Fast Vault", order = 5 })
     ConfigSys.KeyedWidgets.AlwaysFastVault = W.fv
-    W.survVaultSpeed = FastVaultMod:AddCheckboxWithSlider("Vault Speed", Config.Surv_VaultSpeedEnabled, 100, 200, math.clamp(math.floor(tonumber(Config.Surv_VaultSpeed) or 130), 100, 200), "%", "Speed", function(v)
+    W.survVaultSpeed = FastVaultMod:AddCheckboxWithSlider("Vault Speed Boost", Config.Surv_VaultSpeedEnabled, 100, 200, math.clamp(math.floor(tonumber(Config.Surv_VaultSpeed) or 130), 100, 200), "%", "Speed", function(v)
         Config.Surv_VaultSpeedEnabled = (v == true)
         if ctx and ctx.SyncSurvVaultSpeed then pcall(ctx.SyncSurvVaultSpeed) end
     end, function(s)
@@ -10380,27 +10950,27 @@ local function CreateNexaraCustomUI(ctx)
         if Config.Surv_VaultSpeedEnabled and ctx and ctx.SyncSurvVaultSpeed then pcall(ctx.SyncSurvVaultSpeed) end
     end)
 
-    local FakePerkMod = WindowObj:CreateModule("Miscellaneous_Players", "Right", "Fake Perk", "")
-    W.survQuickRecovery = FakePerkMod:AddCheckboxWithSlider("Quick Recovery", Config.Surv_QuickRecovery, 10, 80, math.clamp(math.floor(tonumber(Config.Surv_QuickRecoveryBoost) or 30), 10, 80), "%", "Boost", function(v)
+    local FakePerkMod = WindowObj:CreateModule("Miscellaneous_Survivor", "Right", "Fake Perk", "Trigger perk speed boosts without equipping them")
+    W.survQuickRecovery = FakePerkMod:AddCheckboxWithSlider("Quick Recovery (Vault Boost)", Config.Surv_QuickRecovery, 10, 80, math.clamp(math.floor(tonumber(Config.Surv_QuickRecoveryBoost) or 30), 10, 80), "%", "Boost", function(v)
         Config.Surv_QuickRecovery = (v == true)
         if not v and not Config.Surv_PerfectLanding and ctx and ctx.StopQuickRecovery then pcall(ctx.StopQuickRecovery) end
     end, function(s)
         Config.Surv_QuickRecoveryBoost = s
     end)
-    W.survQuickRecoveryCd = FakePerkMod:AddSlider("Quick Recovery Cooldown", 0, 60, math.clamp(math.floor(tonumber(Config.Surv_QuickRecoveryCd) or 3), 0, 60), "s", function(v)
+    W.survQuickRecoveryCd = FakePerkMod:AddSlider("Vault Boost Cooldown", 0, 60, math.clamp(math.floor(tonumber(Config.Surv_QuickRecoveryCd) or 3), 0, 60), "s", function(v)
         Config.Surv_QuickRecoveryCd = v
     end)
-    W.survPerfectLanding = FakePerkMod:AddCheckboxWithSlider("Perfect Landing", Config.Surv_PerfectLanding, 10, 70, math.clamp(math.floor(tonumber(Config.Surv_PerfectLandingBoost) or 40), 10, 70), "%", "Boost", function(v)
+    W.survPerfectLanding = FakePerkMod:AddCheckboxWithSlider("Perfect Landing (Drop Boost)", Config.Surv_PerfectLanding, 10, 70, math.clamp(math.floor(tonumber(Config.Surv_PerfectLandingBoost) or 40), 10, 70), "%", "Boost", function(v)
         Config.Surv_PerfectLanding = (v == true)
         if ctx and ctx.SyncPerfectLanding then pcall(ctx.SyncPerfectLanding) end
         if not v and not Config.Surv_QuickRecovery and ctx and ctx.StopQuickRecovery then pcall(ctx.StopQuickRecovery) end
     end, function(s)
         Config.Surv_PerfectLandingBoost = s
     end)
-    W.survPerfectLandingCd = FakePerkMod:AddSlider("Perfect Landing Cooldown", 0, 60, math.clamp(math.floor(tonumber(Config.Surv_PerfectLandingCd) or 3), 0, 60), "s", function(v)
+    W.survPerfectLandingCd = FakePerkMod:AddSlider("Drop Boost Cooldown", 0, 60, math.clamp(math.floor(tonumber(Config.Surv_PerfectLandingCd) or 3), 0, 60), "s", function(v)
         Config.Surv_PerfectLandingCd = v
     end)
-    W.survFlowstate = FakePerkMod:AddCheckboxWithSlider("Flowstate", Config.Surv_Flowstate, 0, 60, math.clamp(math.floor(tonumber(Config.Surv_FlowstateCd) or 30), 0, 60), "s", "Cooldown", function(v)
+    W.survFlowstate = FakePerkMod:AddCheckboxWithSlider("Flowstate (Gen Boost)", Config.Surv_Flowstate, 0, 60, math.clamp(math.floor(tonumber(Config.Surv_FlowstateCd) or 30), 0, 60), "s", "Cooldown", function(v)
         Config.Surv_Flowstate = (v == true)
         if ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
     end, function(s)
@@ -10408,21 +10978,23 @@ local function CreateNexaraCustomUI(ctx)
         if Config.Surv_Flowstate and ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
     end)
 
-    local AutoDodgeMod = WindowObj:CreateModule("Miscellaneous_Players", "Left", "Auto Dodge", "")
+    local AutoDodgeMod = WindowObj:CreateModule("Miscellaneous_Survivor", "Left", "Auto Dodge", "Automatically dodge Killer projectiles & slashes")
     W.abyssCrouch = AutoDodgeMod:AddCheckbox("Auto Crouch (Abyss Slash)", Config.AutoCrouch_Abyss, nil, function(v)
         Config.AutoCrouch_Abyss = v
         if not v and _G.Nexara_StopAbyssAutoCrouch then
             pcall(_G.Nexara_StopAbyssAutoCrouch)
         end
     end)
-    W.veilDodge = AutoDodgeMod:AddCheckbox("Auto Dodge (Veil Spear)", Config.AutoDodge_Veil, nil, function(v)
+    W.veilDodge = AutoDodgeMod:AddCheckboxWithDropdown("Auto Dodge (Veil Spear)", Config.AutoDodge_Veil, { "Walk + Dash", "Walk" }, Config.AutoDodge_VeilMode or "Walk + Dash", function(v)
         Config.AutoDodge_Veil = v
         if not v and _G.Nexara_StopVeilAutoDodge then
             pcall(_G.Nexara_StopVeilAutoDodge)
         end
-    end)
+    end, function(mode)
+        Config.AutoDodge_VeilMode = mode
+    end, "Mode")
 
-    local AvatarCopyMod = WindowObj:CreateModule("Miscellaneous_General", "Left", "Avatar Copier", "")
+    local AvatarCopyMod = WindowObj:CreateModule("Miscellaneous_Auto & Utility", "Left", "Avatar Copier", "Copy another player's avatar locally")
     local AVATAR_SAVE_DIR = "Nexara/ViolenceDistrict"
     local AVATAR_SAVE_PATH = AVATAR_SAVE_DIR .. "/SavedAvatars.json"
     local _avHttp = game:GetService("HttpService")
@@ -10679,7 +11251,7 @@ local function CreateNexaraCustomUI(ctx)
         }
     )
 
-    local AutoSkillMod = WindowObj:CreateModule("Miscellaneous_General", "Right", "Auto Skill Check", "")
+    local AutoSkillMod = WindowObj:CreateModule("Miscellaneous_Auto & Utility", "Right", "Auto Skill Check", "Auto-hit Generator & Bear Trap skill checks")
     W.scGen = AutoSkillMod:AddCheckboxWithDropdown("Generator Skill Check", Config.AutoSkillCheck, { "Random", "Perfect", "Normal" }, Config.AutoSkillCheckMode or "Perfect", function(v)
         Config.AutoSkillCheck = v
     end, function(mode)
@@ -10689,7 +11261,7 @@ local function CreateNexaraCustomUI(ctx)
         Config.AutoSkillCheck_Trap = v
     end)
 
-    local FlashlightMod = WindowObj:CreateModule("Miscellaneous_General", "Right", "Flashlight", "")
+    local FlashlightMod = WindowObj:CreateModule("Miscellaneous_Auto & Utility", "Right", "Flashlight", "Auto-aim flashlight & show blind progress")
     W.blind = FlashlightMod:AddCheckbox("Flashlight Blind Progress", Config.BlindProgressEnabled, nil, function(v)
         Config.BlindProgressEnabled = v
     end)
@@ -10699,7 +11271,7 @@ local function CreateNexaraCustomUI(ctx)
         Config.Surv_FlashlightLockSmooth = v
     end)
 
-    local SurvMoveMod = WindowObj:CreateModule("Miscellaneous_Players", "Left", "Movement", "")
+    local SurvMoveMod = WindowObj:CreateModule("Miscellaneous_Survivor", "Left", "Movement", "Survivor juke, speed & movement helpers")
     W.survMoonwalk = SurvMoveMod:AddCheckboxWithKeybind("Moonwalk", Config.Surv_Moonwalk, Config.Surv_MoonwalkKeyCode, function(v)
         Config.Surv_Moonwalk = (v == true)
         if not v and AutoParry and AutoParry.StopSurvMoonwalk then
@@ -10714,12 +11286,15 @@ local function CreateNexaraCustomUI(ctx)
         if ctx.UpdateKeybindsHUD then pcall(ctx.UpdateKeybindsHUD) end
     end, { key = "Surv_MoonwalkMob", title = "Moonwalk", order = 4 })
     ConfigSys.KeyedWidgets.Surv_Moonwalk = W.survMoonwalk
-    W.survAntiFallSlow = SurvMoveMod:AddCheckbox("Anti Fall Slow", Config.Surv_AntiFallSlow == true, nil, function(v)
+    W.survMoonwalkSpd = SurvMoveMod:AddSlider("Moonwalk Speed", 0, 60, math.clamp(math.floor(tonumber(Config.Surv_MoonwalkSpeed) or 28), 0, 60), "", function(v)
+        Config.Surv_MoonwalkSpeed = v
+    end)
+    W.survAntiFallSlow = SurvMoveMod:AddCheckbox("No Fall Stun", Config.Surv_AntiFallSlow == true, nil, function(v)
         Config.Surv_AntiFallSlow = (v == true)
         if AutoParry and AutoParry.SyncAntiFallSlow then pcall(AutoParry.SyncAntiFallSlow) end
         if _G.Nexara_VD_RefreshNamecall then pcall(_G.Nexara_VD_RefreshNamecall) end
     end)
-    W.survFakeLook = SurvMoveMod:AddCheckboxWithKeybind("Backwards Look", Config.Surv_FakeBackLook, Config.Surv_FakeBackLookKeyCode, function(v)
+    W.survFakeLook = SurvMoveMod:AddCheckboxWithKeybind("Fake Backwards", Config.Surv_FakeBackLook, Config.Surv_FakeBackLookKeyCode, function(v)
         Config.Surv_FakeBackLook = v
         if not v and AutoParry and AutoParry.StopSurvFakeLook then
             pcall(AutoParry.StopSurvFakeLook)
@@ -10743,8 +11318,12 @@ local function CreateNexaraCustomUI(ctx)
         Config.Surv_NoTurnSlow = (v == true)
         if ctx and ctx.SyncNoTurnSlow then pcall(ctx.SyncNoTurnSlow) end
     end)
+    W.survWalkKnocked = SurvMoveMod:AddCheckbox("Run While Downed", Config.Surv_WalkWhileKnocked == true, nil, function(v)
+        Config.Surv_WalkWhileKnocked = (v == true)
+        if ctx and ctx.SyncWalkWhileKnocked then pcall(ctx.SyncWalkWhileKnocked) end
+    end)
 
-    local RiotShieldMod = WindowObj:CreateModule("Miscellaneous_General", "Right", "Riot Shield", "")
+    local RiotShieldMod = WindowObj:CreateModule("Miscellaneous_Auto & Utility", "Right", "Riot Shield", "Auto-aim & spin Riot Shield toward Killer")
     W.riotRot = RiotShieldMod:AddCheckboxWithSlider("Rotation Changer", Config.RiotShield_RotEnabled == true, 1, 12, math.clamp(math.floor(tonumber(Config.RiotShield_RotSpeed) or 4), 1, 12), "x", "Speed",
         function(v) Config.RiotShield_RotEnabled = (v == true) end,
         function(v) Config.RiotShield_RotSpeed = v end
@@ -10753,19 +11332,19 @@ local function CreateNexaraCustomUI(ctx)
         Config.RiotShield_AimEnabled = (v == true)
     end)
 
-    local AutoPalletMod = WindowObj:CreateModule("Miscellaneous_Players", "Right", "Auto Pallet", "")
-    W.autoPallet = AutoPalletMod:AddCheckbox("Auto Pallet", Config.AutoPallet_Enabled == true, nil, function(v)
+    local AutoPalletMod = WindowObj:CreateModule("Miscellaneous_Survivor", "Right", "Auto Pallet", "Auto-drop nearby pallets when Killer is close")
+    W.autoPallet = AutoPalletMod:AddCheckbox("Auto Drop Pallet", Config.AutoPallet_Enabled == true, nil, function(v)
         Config.AutoPallet_Enabled = (v == true)
     end)
-    W.autoPalletWarp = AutoPalletMod:AddCheckboxWithSlider("Warp to Pallet", Config.AutoPallet_Warp == true, 5, 16, math.floor(Config.AutoPallet_WarpRange or 10), " studs", "Range",
+    W.autoPalletWarp = AutoPalletMod:AddCheckboxWithSlider("TP to Pallet", Config.AutoPallet_Warp == true, 5, 16, math.floor(Config.AutoPallet_WarpRange or 10), " studs", "Range",
         function(v) Config.AutoPallet_Warp = (v == true) end,
         function(v) Config.AutoPallet_WarpRange = v end
     )
-    W.autoPalletKillerDist = AutoPalletMod:AddSlider("Killer Distance", 2, 10, math.floor(Config.AutoPallet_KillerDist or 5), " studs", function(v)
+    W.autoPalletKillerDist = AutoPalletMod:AddSlider("Trigger Distance", 2, 10, math.floor(Config.AutoPallet_KillerDist or 5), " studs", function(v)
         Config.AutoPallet_KillerDist = v
     end)
 
-    local DeadHardMod = WindowObj:CreateModule("Miscellaneous_Players", "Right", "Dead Hard", "")
+    local DeadHardMod = WindowObj:CreateModule("Miscellaneous_Survivor", "Right", "Dead Hard", "Press keybind to dash forward quickly")
     W.deadHard = DeadHardMod:AddCheckboxWithKeybind("Dead Hard", Config.Surv_DeadHard, Config.Surv_DeadHardKeyCode, function(v)
         Config.Surv_DeadHard = (v == true)
         local ap = _G.Nexara_VD_AutoParry or AutoParry
@@ -10793,8 +11372,8 @@ local function CreateNexaraCustomUI(ctx)
         Config.Surv_DeadHardCd = v
     end)
 
-    local KillerButcherMod = WindowObj:CreateModule("Miscellaneous_Killer", "Left", "Butcher", "")
-    W.butcherHookSilent = KillerButcherMod:AddCheckbox("Hook Butcher", Config.Butcher_HookSilentAim, nil, function(v)
+    local KillerButcherMod = WindowObj:CreateModule("Miscellaneous_Killer", "Left", "Butcher", "Aim assist for Butcher's hook throw")
+    W.butcherHookSilent = KillerButcherMod:AddCheckbox("Hook Silent Aim", Config.Butcher_HookSilentAim, nil, function(v)
         Config.Butcher_HookSilentAim = v
         if v and TofCombat and TofCombat.EnsureButcherHooks then
             pcall(TofCombat.EnsureButcherHooks)
@@ -10803,7 +11382,7 @@ local function CreateNexaraCustomUI(ctx)
         end
     end)
 
-    local KillerHiddenMod = WindowObj:CreateModule("Miscellaneous_Killer", "Left", "Hidden", "")
+    local KillerHiddenMod = WindowObj:CreateModule("Miscellaneous_Killer", "Left", "Hidden", "Lock camera onto Survivors during Dash")
     W.hiddenDashLock = KillerHiddenMod:AddCheckboxWithSlider("Dash Lock", Config.Hidden_DashLock, 10, 30, math.floor(Config.Hidden_LockSmooth or 22), "", "Smooth", function(v)
         Config.Hidden_DashLock = v
         if v and TofCombat and TofCombat.EnsureHiddenHooks then
@@ -10815,8 +11394,8 @@ local function CreateNexaraCustomUI(ctx)
         Config.Hidden_LockSmooth = s
     end)
 
-    local KillerCombatMod = WindowObj:CreateModule("Miscellaneous_Killer", "Right", "Combat", "")
-    W.killerLungeLock = KillerCombatMod:AddCheckboxWithSlider("Lunge Lock", Config.Killer_LungeLock, 5, 30, math.floor(Config.Killer_LungeLockSmooth or 18), "", "Smooth", function(v)
+    local KillerCombatMod = WindowObj:CreateModule("Miscellaneous_Killer", "Right", "Combat", "Killer attack aim, vault & chase speed")
+    W.killerLungeLock = KillerCombatMod:AddCheckboxWithSlider("Lunge Aim Lock", Config.Killer_LungeLock, 5, 30, math.floor(Config.Killer_LungeLockSmooth or 18), "", "Smooth", function(v)
         Config.Killer_LungeLock = v
         if v and TofCombat and TofCombat.EnsureKillerLungeHooks then
             pcall(TofCombat.EnsureKillerLungeHooks)
@@ -10833,8 +11412,15 @@ local function CreateNexaraCustomUI(ctx)
         Config.Killer_FastVaultSpeed = s
         if Config.Killer_FastVault and ctx and ctx.SyncKillerFastVault then pcall(ctx.SyncKillerFastVault) end
     end)
+    W.killerSpeedBoost = KillerCombatMod:AddCheckboxWithSlider("Speed Boost", Config.Killer_SpeedEnabled == true, 1, 4, math.clamp(math.floor(tonumber(Config.Killer_SpeedPct) or 2), 1, 4), "%", "Boost", function(v)
+        Config.Killer_SpeedEnabled = (v == true)
+        if ctx and ctx.SyncKillerSpeedBoost then pcall(ctx.SyncKillerSpeedBoost) end
+    end, function(s)
+        Config.Killer_SpeedPct = s
+        if Config.Killer_SpeedEnabled and ctx and ctx.SyncKillerSpeedBoost then pcall(ctx.SyncKillerSpeedBoost) end
+    end)
 
-    local LightingMod = WindowObj:CreateModule("Miscellaneous_Lightings", "Full", "Lighting", "")
+    local LightingMod = WindowObj:CreateModule("Miscellaneous_Lighting", "Full", "Lighting", "Brighten dark maps & remove fog")
 
     W.fb = LightingMod:AddCheckbox("Fullbright", Config.Fullbright, nil, function(v)
         Config.Fullbright = v
@@ -11021,7 +11607,7 @@ local function CreateNexaraCustomUI(ctx)
             end
         end
 
-        local WCLightMod = WindowObj:CreateModule("Miscellaneous_World Custom", "Left", "Time & Lighting", "")
+        local WCLightMod = WindowObj:CreateModule("Miscellaneous_Sky & World", "Left", "Time & Lighting", "Custom time of day, brightness & shadows")
         W.wcLight = WCLightMod:AddCheckbox("Enable Time & Lighting", Config.WorldCustom_Lighting, nil, function(v)
             Config.WorldCustom_Lighting = v
             if not v then refreshWC() else applyWC() end
@@ -11059,7 +11645,7 @@ local function CreateNexaraCustomUI(ctx)
             applyWC()
         end)
 
-        local WCFogMod = WindowObj:CreateModule("Miscellaneous_World Custom", "Left", "Fog & Atmosphere", "")
+        local WCFogMod = WindowObj:CreateModule("Miscellaneous_Sky & World", "Left", "Fog & Atmosphere", "Customize map fog density & haze color")
         W.wcFog = WCFogMod:AddCheckbox("Enable Fog & Atmosphere", Config.WorldCustom_Fog, nil, function(v)
             Config.WorldCustom_Fog = v
             if not v then refreshWC() else applyWC() end
@@ -11093,7 +11679,7 @@ local function CreateNexaraCustomUI(ctx)
             applyWC()
         end)
 
-        local WCSkyMod = WindowObj:CreateModule("Miscellaneous_World Custom", "Right", "Sky & Clouds", "")
+        local WCSkyMod = WindowObj:CreateModule("Miscellaneous_Sky & World", "Right", "Sky & Clouds", "Replace skybox & cloud appearance")
         W.wcSky = WCSkyMod:AddCheckbox("Enable Custom Skybox", Config.WorldCustom_Sky, nil, function(v)
             Config.WorldCustom_Sky = v
             applyWC()
@@ -11131,7 +11717,7 @@ local function CreateNexaraCustomUI(ctx)
             applyWC()
         end)
 
-        local WCPostMod = WindowObj:CreateModule("Miscellaneous_World Custom", "Right", "Post-Processing", "")
+        local WCPostMod = WindowObj:CreateModule("Miscellaneous_Sky & World", "Right", "Post-Processing", "Bloom, blur & color grading effects")
         W.wcPost = WCPostMod:AddCheckbox("Enable Color Grading", Config.WorldCustom_PostFX, nil, function(v)
             Config.WorldCustom_PostFX = v
             applyWC()
@@ -11165,7 +11751,7 @@ local function CreateNexaraCustomUI(ctx)
             applyWC()
         end)
 
-        local WCWorldMod = WindowObj:CreateModule("Miscellaneous_World Custom", "Right", "World Surfaces & Terrain", "")
+        local WCWorldMod = WindowObj:CreateModule("Miscellaneous_Sky & World", "Right", "World Surfaces & Terrain", "Tint map surfaces & terrain colors")
         W.wcSmooth = WCWorldMod:AddCheckbox("Smooth World (FPS Boost)", Config.WorldCustom_SmoothWorld, nil, function(v)
             Config.WorldCustom_SmoothWorld = v
             applyWC()
@@ -11201,7 +11787,7 @@ local function CreateNexaraCustomUI(ctx)
             syncWorldCustomUI()
         end, Color3.fromRGB(255, 110, 110))
 
-        local WCMapFxMod = WindowObj:CreateModule("Miscellaneous_World Custom", "Left", "Map Effects", "")
+        local WCMapFxMod = WindowObj:CreateModule("Miscellaneous_Sky & World", "Left", "Map Effects", "Weather particles & ambient map FX")
         W.wcWeather = WCMapFxMod:AddDropdown("Weather Mode", { "None", "Rain", "Snow", "Sakura", "Embers", "Fireflies", "Ash" }, Config.WorldCustom_Weather or "None", function(v)
             Config.WorldCustom_Weather = v
             applyWC()
@@ -11310,7 +11896,7 @@ local function CreateNexaraCustomUI(ctx)
     end
 
     do
-        local CosHeadMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Left", "Headwear & Halo", "")
+        local CosHeadMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Left", "Headwear & Halo", "Equip local visual halos & headwear")
         W.cosChinaHat = CosHeadMod:AddCheckbox("China Hat", Config.Cosmetic_ChinaHat, Config.Color_Cosmetic_ChinaHat or Color3.fromRGB(140, 110, 255), function(v)
             Config.Cosmetic_ChinaHat = v
         end, function(c)
@@ -11330,7 +11916,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.Color_Cosmetic_Horns = c
         end)
 
-        local CosWingMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Left", "Wings", "")
+        local CosWingMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Left", "Wings", "Equip local visual wings on your back")
         W.cosWings = CosWingMod:AddCheckbox("Enable Wings", Config.Cosmetic_Wings, Config.Color_Cosmetic_Wings or Color3.fromRGB(155, 105, 255), function(v)
             Config.Cosmetic_Wings = v
         end, function(c)
@@ -11343,7 +11929,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.Cosmetic_WingScale = v
         end)
 
-        local CosAvatarMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Left", "Avatar Cosmetics", "")
+        local CosAvatarMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Left", "Avatar Cosmetics", "Toggle extra local avatar accessories")
         W.cosKorblox = CosAvatarMod:AddCheckbox("Korblox", Config.Cosmetic_Korblox == true, nil, function(v)
             Config.Cosmetic_Korblox = (v == true)
         end)
@@ -11351,7 +11937,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.Cosmetic_Headless = (v == true)
         end)
 
-        local CosCircleMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Right", "Magic Circle", "")
+        local CosCircleMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Right", "Magic Circle", "Add glowing ring aura under your feet")
         W.cosCircle = CosCircleMod:AddCheckbox("Underfoot Sigil", Config.Cosmetic_MagicCircle, Config.Color_Cosmetic_MagicCircle or Color3.fromRGB(140, 95, 255), function(v)
             Config.Cosmetic_MagicCircle = v
         end, function(c)
@@ -11367,7 +11953,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.Cosmetic_CircleSpeed = v
         end)
 
-        local CosFxMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Right", "Body & Motion FX", "")
+        local CosFxMod = WindowObj:CreateModule("Miscellaneous_Cosmetics", "Right", "Body & Motion FX", "Add body glow & walking trail effects")
         W.cosOrbs = CosFxMod:AddCheckbox("Orbiting Orbs", Config.Cosmetic_OrbitOrbs, Config.Color_Cosmetic_OrbitOrbs or Color3.fromRGB(90, 230, 255), function(v)
             Config.Cosmetic_OrbitOrbs = v
         end, function(c)
@@ -11473,7 +12059,10 @@ local function CreateNexaraCustomUI(ctx)
             if ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
         end
         if W.abyssCrouch then W.abyssCrouch.Set(Config.AutoCrouch_Abyss == true, true) end
-        if W.veilDodge then W.veilDodge.Set(Config.AutoDodge_Veil == true, true) end
+        if W.veilDodge then
+            W.veilDodge.Set(Config.AutoDodge_Veil == true, true)
+            if W.veilDodge.SetOption then W.veilDodge.SetOption(Config.AutoDodge_VeilMode or "Walk + Dash", true) end
+        end
         if W.avCopyEn then W.avCopyEn.Set(Config.AvatarCopy_Enabled == true, true) end
         if W.avBlurName then W.avBlurName.Set(Config.AvatarCopy_BlurName == true, true) end
         if W.avInput then W.avInput.Set(Config.AvatarCopy_Username or "") end
@@ -11502,6 +12091,7 @@ local function CreateNexaraCustomUI(ctx)
             W.survMoonwalk.Set(Config.Surv_Moonwalk == true, true)
             W.survMoonwalk.SetKey(Config.Surv_MoonwalkKeyCode, true)
         end
+        if W.survMoonwalkSpd then W.survMoonwalkSpd.Set(math.clamp(math.floor(tonumber(Config.Surv_MoonwalkSpeed) or 28), 0, 60), true) end
         if W.survAntiFallSlow then
             W.survAntiFallSlow.Set(Config.Surv_AntiFallSlow == true, true)
         end
@@ -11513,6 +12103,10 @@ local function CreateNexaraCustomUI(ctx)
         if W.survNoTurnSlow then
             W.survNoTurnSlow.Set(Config.Surv_NoTurnSlow == true, true)
             if ctx and ctx.SyncNoTurnSlow then pcall(ctx.SyncNoTurnSlow) end
+        end
+        if W.survWalkKnocked then
+            W.survWalkKnocked.Set(Config.Surv_WalkWhileKnocked == true, true)
+            if ctx and ctx.SyncWalkWhileKnocked then pcall(ctx.SyncWalkWhileKnocked) end
         end
         if W.autoPallet then
             W.autoPallet.Set(Config.AutoPallet_Enabled == true, true)
@@ -11550,6 +12144,11 @@ local function CreateNexaraCustomUI(ctx)
             W.killerFastVault.SetSlider(math.clamp(math.floor(tonumber(Config.Killer_FastVaultSpeed) or 150), 100, 300), true)
             if ctx and ctx.SyncKillerFastVault then pcall(ctx.SyncKillerFastVault) end
         end
+        if W.killerSpeedBoost then
+            W.killerSpeedBoost.Set(Config.Killer_SpeedEnabled == true, true)
+            W.killerSpeedBoost.SetSlider(math.clamp(math.floor(tonumber(Config.Killer_SpeedPct) or 2), 1, 4), true)
+            if ctx and ctx.SyncKillerSpeedBoost then pcall(ctx.SyncKillerSpeedBoost) end
+        end
         W.fb.Set(Config.Fullbright == true, true)
         W.nf.Set((Config.NoFog == true or Config.RemoveFog == true), true)
         if ConfigSys.SyncWorldPresetVisual then ConfigSys.SyncWorldPresetVisual(Config.SelectedWorldPreset) end
@@ -11560,11 +12159,11 @@ local function CreateNexaraCustomUI(ctx)
     end
 
     do
-    local LegitTab = WindowObj:CreateAccordionTab("Legit", "rbxassetid://7733765307", { "Twist of Fate", "Veil", "Parry" })
+    local LegitTab = WindowObj:CreateAccordionTab("Combat", "rbxassetid://7733765307", { "Twist of Fate", "Veil", "Parry" })
     local W = {}
 
     do
-        local TwistCombat = WindowObj:CreateModule("Legit_Twist of Fate", "Left", "Combat", "")
+        local TwistCombat = WindowObj:CreateModule("Combat_Twist of Fate", "Left", "Combat", "Silent Aim & Aimbot for Twist of Fate dagger")
         W.tofSilent = TwistCombat:AddCheckboxWithDropdown("Silent Aim", Config.Tof_SilentAim, { "Legit", "Semi-Legit", "Instant" }, Config.Tof_ShootMode or "Legit", function(v)
             Config.Tof_SilentAim = v
             if v and TofCombat and TofCombat.EnsureHooksActive then
@@ -11598,7 +12197,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.Tof_WallCheck = v
         end)
 
-        local TwistSettings = WindowObj:CreateModule("Legit_Twist of Fate", "Right", "Settings", "")
+        local TwistSettings = WindowObj:CreateModule("Combat_Twist of Fate", "Right", "Settings", "FOV circle, smoothness, tracer & hitmarker")
         W.tofFovEn = TwistSettings:AddCheckbox("FOV Circle", Config.Tof_ShowFOV, Config.Color_Tof_FOV or Color3.fromRGB(80, 220, 255),
             function(v)
                 Config.Tof_ShowFOV = v
@@ -11646,7 +12245,7 @@ local function CreateNexaraCustomUI(ctx)
     end
 
     do
-        local VeilCombat = WindowObj:CreateModule("Legit_Veil", "Left", "Combat", "")
+        local VeilCombat = WindowObj:CreateModule("Combat_Veil", "Left", "Combat", "Silent Aim, Aimbot & lineup for Veil spears")
         W.veilSilent = VeilCombat:AddCheckboxWithDropdown("Silent Aim", Config.Veil_SilentAim, { "Random", "Closest Part", "Torso", "Head", "Arms", "Legs" }, Config.Veil_Hitbox or "Random", function(v)
             Config.Veil_SilentAim = v
             if v and TofCombat and TofCombat.EnsureVeilHooks then TofCombat.EnsureVeilHooks() end
@@ -11682,7 +12281,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.Veil_WallCheck = v
         end)
 
-        local VeilSettings = WindowObj:CreateModule("Legit_Veil", "Right", "Visuals", "")
+        local VeilSettings = WindowObj:CreateModule("Combat_Veil", "Right", "Visuals", "Crosshair, FOV circle, target name & hitmarker")
         W.veilCh = VeilSettings:AddCheckbox("Crosshair", Config.Veil_Crosshair, Config.Color_Veil_Crosshair or Color3.fromRGB(235, 245, 255),
             function(v) Config.Veil_Crosshair = v end,
             function(c) Config.Color_Veil_Crosshair = c end
@@ -11720,7 +12319,7 @@ local function CreateNexaraCustomUI(ctx)
     end
 
     do
-        local ParryAuto = WindowObj:CreateModule("Legit_Parry", "Left", "Auto Parry", "")
+        local ParryAuto = WindowObj:CreateModule("Combat_Parry", "Left", "Auto Parry", "Auto-parry incoming Killer swings & attacks")
         W.parry = ParryAuto:AddCheckboxWithKeybind("Auto Parry", Config.AutoParry_Enabled, Config.AutoParry_KeyCode, function(v)
             Config.AutoParry_Enabled = v
             local ap = AutoParry or _G.AutoParry or (getgenv and getgenv().AutoParry) or _G.Nexara_VD_AutoParry
@@ -11763,7 +12362,7 @@ local function CreateNexaraCustomUI(ctx)
         end)
         ConfigSys.KeyedWidgets.AutoParry_AntiFake = W.pAntiFake
 
-        local ParrySkills = WindowObj:CreateModule("Legit_Parry", "Right", "Killer Skills", "")
+        local ParrySkills = WindowObj:CreateModule("Combat_Parry", "Right", "Killer Skills", "Choose which Killer skills to auto-parry")
         W.pFrenzy = ParrySkills:AddCheckbox("Frenzy Slash", Config.AutoParry_Skill_Frenzy, nil, function(v)
             Config.AutoParry_Skill_Frenzy = v
         end)
@@ -11826,7 +12425,7 @@ local function CreateNexaraCustomUI(ctx)
     local ServerHopTab = WindowObj:CreateAccordionTab("Server Hop", "rbxassetid://10734966248")
     local W = {}
 
-    local ServerHopMod = WindowObj:CreateModule("Server Hop", "Full", "Server Hop", "")
+    local ServerHopMod = WindowObj:CreateModule("Server Hop", "Full", "Server Hop", "Switch to a new server with low/high players")
     W.hopSameReg = ServerHopMod:AddCheckbox("Same Region First", Config.ServerHop_SameRegion ~= false, nil, function(v)
         Config.ServerHop_SameRegion = v
     end)
@@ -13483,7 +14082,7 @@ local function CreateNexaraCustomUI(ctx)
     local SettingsTab = WindowObj:CreateAccordionTab("Settings", "rbxassetid://10734950309")
     local W = {}
 
-    local MenuMod = WindowObj:CreateModule("Settings", "Left", "Menu", "")
+    local MenuMod = WindowObj:CreateModule("Settings", "Left", "Menu", "Keybind, Auto Execute, Anti-Staff & UI theme")
 
     W.menuKey = MenuMod:AddKeybind("Menu Keybind", Config.MenuToggleKey or Enum.KeyCode.RightControl, function(newKey)
         local resolved = newKey or Enum.KeyCode.RightControl
@@ -13546,7 +14145,8 @@ local function CreateNexaraCustomUI(ctx)
                 .. 'if not isfile("' .. flagFile .. '") or not ok or v~="1" then return end end;'
                 .. 'task.wait(1);'
                 .. keyPrefix
-                .. 'loadstring(game:HttpGet("https://api.luarmor.net/files/v4/loaders/3076d9b80015a808a37f09d10183ce43.lua"))()'
+                .. 'local u={"https://cdn.jsdelivr.net/gh/NexaraScripting/-NexaraLoader@main/ChiChi","https://raw.githubusercontent.com/NexaraScripting/-NexaraLoader/main/ChiChi","https://api.luarmor.net/files/v4/loaders/3076d9b80015a808a37f09d10183ce43.lua"};'
+                .. 'for _,v in ipairs(u)do local o,s=pcall(game.HttpGet,game,v);if o and type(s)=="string" and #s>20 then local f=loadstring(s);if f and pcall(f) then break end end end'
             local ok = pcall(qot, payload)
             if ok then _G.Nexara_AutoExecQueued = true end
             return ok
@@ -13566,6 +14166,13 @@ local function CreateNexaraCustomUI(ctx)
         if v == true and not ok then
             Config.AutoExecute = false
             if W.autoExec then W.autoExec.Set(false, true) end
+        end
+    end)
+
+    W.antiStaff = MenuMod:AddCheckbox("Anti Staff / CC (Auto Hop)", Config.AntiStaff_AutoHop == true, nil, function(v)
+        Config.AntiStaff_AutoHop = (v == true)
+        if v == true and ctx.RecheckStaffInServer then
+            pcall(ctx.RecheckStaffInServer)
         end
     end)
 
@@ -13647,7 +14254,7 @@ local function CreateNexaraCustomUI(ctx)
         if Theme.SetWatermarkVisible then pcall(Theme.SetWatermarkVisible, v == true) end
     end)
 
-    local CombatLogsMod = WindowObj:CreateModule("Settings", "Right", "Hit Logs", "")
+    local CombatLogsMod = WindowObj:CreateModule("Settings", "Right", "Hit Logs", "Show hit notifications on screen")
     W.hitLog = CombatLogsMod:AddCheckbox("Hit Log", Config.HitLog, nil, function(v)
         Config.HitLog = v
         if _G.Nexara_VD_HitLogContainer then
@@ -13655,7 +14262,7 @@ local function CreateNexaraCustomUI(ctx)
         end
     end)
 
-    local ThemeMod = WindowObj:CreateModule("Settings", "Right", "Custom Theme", "")
+    local ThemeMod = WindowObj:CreateModule("Settings", "Right", "Custom Theme", "Customize UI panel & background colors")
     local function markCustomTheme()
         Config.UI_ThemePreset = "Custom"
         if W.thPreset then W.thPreset.Set("Custom", true) end
@@ -13772,6 +14379,7 @@ local function CreateNexaraCustomUI(ctx)
             if W.autoExec then W.autoExec.Set(Config.AutoExecute == true, true) end
             if Theme.SetAutoExecute then pcall(Theme.SetAutoExecute, Config.AutoExecute == true) end
         end
+        if W.antiStaff then W.antiStaff.Set(Config.AntiStaff_AutoHop == true, true) end
         W.hitLog.Set(Config.HitLog == true, true)
         if Theme._syncThemeWidgets then pcall(Theme._syncThemeWidgets) end
         if Theme.ApplyCustomTheme then pcall(Theme.ApplyCustomTheme) end
@@ -13846,9 +14454,11 @@ local function CreateNexaraCustomUI(ctx)
                     local tabTH = (Theme.TrText and Theme.TrText(tabTitle, "TH")) or tabTitle
                     local tabRU = (Theme.TrText and Theme.TrText(tabTitle, "RU")) or tabTitle
                     local tabPT = (Theme.TrText and Theme.TrText(tabTitle, "PT")) or tabTitle
+                    local tabES = (Theme.TrText and Theme.TrText(tabTitle, "ES")) or tabTitle
                     local subTH = subName and ((Theme.TrText and Theme.TrText(subName, "TH")) or subName) or ""
                     local subRU = subName and ((Theme.TrText and Theme.TrText(subName, "RU")) or subName) or ""
                     local subPT = subName and ((Theme.TrText and Theme.TrText(subName, "PT")) or subName) or ""
+                    local subES = subName and ((Theme.TrText and Theme.TrText(subName, "ES")) or subName) or ""
                     local scroll = pageGroup:FindFirstChild("PageScroll")
 
                     for _, card in ipairs(pageGroup:GetDescendants()) do
@@ -13863,6 +14473,7 @@ local function CreateNexaraCustomUI(ctx)
                             local cardTH = (Theme.TrText and Theme.TrText(cardEN, "TH")) or cardEN
                             local cardRU = (Theme.TrText and Theme.TrText(cardEN, "RU")) or cardEN
                             local cardPT = (Theme.TrText and Theme.TrText(cardEN, "PT")) or cardEN
+                            local cardES = (Theme.TrText and Theme.TrText(cardEN, "ES")) or cardEN
 
                             for _, child in ipairs(card:GetChildren()) do
                                 local isRow = child:IsA("Frame") and child.Name:sub(1, 4) == "Row_" and child.Name:sub(1, 10) ~= "Row_Input_"
@@ -13890,7 +14501,8 @@ local function CreateNexaraCustomUI(ctx)
                                         local lblTH = (Theme.TrText and Theme.TrText(lblEN, "TH")) or lblEN
                                         local lblRU = (Theme.TrText and Theme.TrText(lblEN, "RU")) or lblEN
                                         local lblPT = (Theme.TrText and Theme.TrText(lblEN, "PT")) or lblEN
-                                        local hay = (lblEN .. " " .. lblTH .. " " .. lblRU .. " " .. lblPT .. " " .. cardEN .. " " .. cardTH .. " " .. cardRU .. " " .. cardPT .. " " .. tabTitle .. " " .. tabTH .. " " .. tabRU .. " " .. tabPT .. " " .. (subName or "") .. " " .. subTH .. " " .. subRU .. " " .. subPT):lower()
+                                        local lblES = (Theme.TrText and Theme.TrText(lblEN, "ES")) or lblEN
+                                        local hay = (lblEN .. " " .. lblTH .. " " .. lblRU .. " " .. lblPT .. " " .. lblES .. " " .. cardEN .. " " .. cardTH .. " " .. cardRU .. " " .. cardPT .. " " .. cardES .. " " .. tabTitle .. " " .. tabTH .. " " .. tabRU .. " " .. tabPT .. " " .. tabES .. " " .. (subName or "") .. " " .. subTH .. " " .. subRU .. " " .. subPT .. " " .. subES):lower()
                                         table.insert(searchIndex, {
                                             tab = tabTitle,
                                             sub = subName,
@@ -14050,6 +14662,8 @@ local function CreateNexaraCustomUI(ctx)
                     empty.Text = 'Не найдено: "' .. rawQ .. '"'
                 elseif curLang == "PT" then
                     empty.Text = 'Nenhum resultado para "' .. rawQ .. '"'
+                elseif curLang == "ES" then
+                    empty.Text = 'Sin resultados para "' .. rawQ .. '"'
                 else
                     empty.Text = 'No features matching "' .. rawQ .. '"'
                 end
@@ -14256,11 +14870,13 @@ local function CreateNexaraCustomUI(ctx)
         end
         _G.__Nexara_AlwaysFastVault = (Config.AlwaysFastVault == true)
         if ctx and ctx.SyncKillerFastVault then pcall(ctx.SyncKillerFastVault) end
+        if ctx and ctx.SyncKillerSpeedBoost then pcall(ctx.SyncKillerSpeedBoost) end
         if ctx and ctx.SyncSurvVaultSpeed then pcall(ctx.SyncSurvVaultSpeed) end
         if ctx and ctx.SyncPerfectLanding then pcall(ctx.SyncPerfectLanding) end
         if ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
         if ctx and ctx.SyncConstSpeed then pcall(ctx.SyncConstSpeed) end
         if ctx and ctx.SyncNoTurnSlow then pcall(ctx.SyncNoTurnSlow) end
+        if ctx and ctx.SyncWalkWhileKnocked then pcall(ctx.SyncWalkWhileKnocked) end
         if not Config.Surv_QuickRecovery and not Config.Surv_PerfectLanding and ctx and ctx.StopQuickRecovery then
             pcall(ctx.StopQuickRecovery)
         end
@@ -16395,14 +17011,14 @@ do
         },
     }
     local AURA_PRESETS = {
-        ["Sakura Mist"]      = { c1 = Color3.fromRGB(255, 130, 200), c2 = Color3.fromRGB(255, 220, 242), tex1 = "rbxassetid://15415212938", tex2 = "rbxassetid://135611124886147", le1 = 0.85, r1 = 18, r2 = 24, spd1 = {0.7, 1.8}, spd2 = {1.2, 2.8}, sz1 = {1.5, 2.8}, sz2 = {0.32, 0.06}, life1 = {1.0, 1.6}, life2 = {0.9, 1.5}, drag = 1.8, rot = {-90, 90}, glowSz = {4.4, 5.6}, acc = Vector3.new(0, 1.0, 0) },
-        ["Abyssal Flame"]    = { c1 = Color3.fromRGB(165, 40, 255),  c2 = Color3.fromRGB(255, 50, 115),  tex1 = "rbxassetid://16860419961", tex2 = "rbxassetid://17652972401",     le1 = 1.0,  r1 = 28, r2 = 26, spd1 = {2.0, 4.2}, spd2 = {2.8, 5.6}, sz1 = {1.3, 2.5}, sz2 = {0.38, 0.05}, life1 = {0.65, 1.15}, life2 = {0.55, 1.05}, drag = 1.3, rot = {-130, 130}, glowSz = {4.2, 5.5}, acc = Vector3.new(0, 3.2, 0) },
-        ["Celestial Gold"]   = { c1 = Color3.fromRGB(255, 212, 85),  c2 = Color3.fromRGB(255, 250, 215), tex1 = "rbxassetid://16509892607", tex2 = "rbxassetid://131904221700198", le1 = 1.0,  r1 = 12, r2 = 16, spd1 = {0.5, 1.4}, spd2 = {0.8, 2.2}, sz1 = {1.2, 2.4}, sz2 = {0.65, 0.08}, life1 = {0.8, 1.35}, life2 = {0.65, 1.15}, drag = 2.0, rot = {-40, 40}, glowSz = {4.8, 6.2}, acc = Vector3.new(0, 1.2, 0) },
-        ["Frost Nova"]       = { c1 = Color3.fromRGB(95, 225, 255),  c2 = Color3.fromRGB(225, 250, 255), tex1 = "rbxassetid://15415212938", tex2 = "rbxassetid://98684562331075",  le1 = 0.9,  r1 = 20, r2 = 26, spd1 = {0.6, 1.7}, spd2 = {1.0, 2.6}, sz1 = {1.5, 2.9}, sz2 = {0.42, 0.08}, life1 = {1.0, 1.7}, life2 = {0.9, 1.5}, drag = 2.2, rot = {-110, 110}, glowSz = {4.4, 5.7}, acc = Vector3.new(0, 0.8, 0) },
-        ["Cyber Matrix"]     = { c1 = Color3.fromRGB(0, 255, 195),   c2 = Color3.fromRGB(80, 175, 255),  tex1 = "rbxassetid://125125765194784", tex2 = "rbxassetid://17652972401",   le1 = 1.0,  r1 = 22, r2 = 24, spd1 = {2.4, 4.8}, spd2 = {3.2, 6.0}, sz1 = {0.85, 1.7}, sz2 = {0.34, 0.05}, life1 = {0.55, 1.0}, life2 = {0.45, 0.85}, drag = 1.1, rot = {0, 0}, glowSz = {4.0, 5.2}, acc = Vector3.new(0, 2.8, 0) },
-        ["Blood Moon"]       = { c1 = Color3.fromRGB(235, 20, 85),   c2 = Color3.fromRGB(255, 95, 155),  tex1 = "rbxassetid://16860419961", tex2 = "rbxassetid://17652972401",     le1 = 0.95, r1 = 24, r2 = 22, spd1 = {1.1, 2.6}, spd2 = {2.0, 4.2}, sz1 = {1.3, 2.4}, sz2 = {0.36, 0.05}, life1 = {0.8, 1.4}, life2 = {0.7, 1.25}, drag = 1.6, rot = {-100, 100}, glowSz = {4.8, 6.2}, acc = Vector3.new(0, 1.8, 0) },
-        ["Starlight Galaxy"] = { c1 = Color3.fromRGB(145, 100, 255), c2 = Color3.fromRGB(240, 210, 255), tex1 = "rbxassetid://135611124886147", tex2 = "rbxassetid://98684562331075", le1 = 1.0,  r1 = 22, r2 = 30, spd1 = {0.6, 1.7}, spd2 = {1.1, 2.8}, sz1 = {1.3, 2.5}, sz2 = {0.40, 0.06}, life1 = {1.0, 1.8}, life2 = {0.9, 1.6}, drag = 2.0, rot = {-75, 75}, glowSz = {5.0, 6.6}, acc = Vector3.new(0, 0.9, 0) },
-        ["Void Lightning"]   = { c1 = Color3.fromRGB(135, 45, 255),  c2 = Color3.fromRGB(235, 225, 255), tex1 = "rbxassetid://94299836143369", tex2 = "rbxassetid://16509892607",  le1 = 0.0,  r1 = 26, r2 = 20, spd1 = {1.4, 3.2}, spd2 = {2.4, 5.2}, sz1 = {1.4, 2.6}, sz2 = {0.55, 0.06}, life1 = {0.65, 1.15}, life2 = {0.35, 0.70}, drag = 2.0, rot = {-160, 160}, glowSz = {4.4, 5.8}, acc = Vector3.new(0, 2.2, 0) },
+        ["Sakura Mist"]      = { c1 = Color3.fromRGB(255, 130, 200), c2 = Color3.fromRGB(255, 220, 242), tex1 = "rbxassetid://15415212938", tex2 = "rbxassetid://135611124886147", le1 = 0.85, r1 = 12, r2 = 16, spd1 = {0.7, 1.8}, spd2 = {1.2, 2.8}, sz1 = {1.3, 2.3}, sz2 = {0.30, 0.06}, life1 = {0.9, 1.4}, life2 = {0.8, 1.3}, drag = 1.8, rot = {-90, 90}, glowSz = {3.2, 4.0}, acc = Vector3.new(0, 1.0, 0) },
+        ["Abyssal Flame"]    = { c1 = Color3.fromRGB(165, 40, 255),  c2 = Color3.fromRGB(255, 50, 115),  tex1 = "rbxassetid://16860419961", tex2 = "rbxassetid://17652972401",     le1 = 1.0,  r1 = 18, r2 = 18, spd1 = {2.0, 4.2}, spd2 = {2.8, 5.6}, sz1 = {1.1, 2.1}, sz2 = {0.34, 0.05}, life1 = {0.6, 1.05}, life2 = {0.5, 0.95}, drag = 1.3, rot = {-130, 130}, glowSz = {3.1, 3.9}, acc = Vector3.new(0, 3.2, 0) },
+        ["Celestial Gold"]   = { c1 = Color3.fromRGB(255, 212, 85),  c2 = Color3.fromRGB(255, 250, 215), tex1 = "rbxassetid://16509892607", tex2 = "rbxassetid://131904221700198", le1 = 1.0,  r1 = 8,  r2 = 12, spd1 = {0.5, 1.4}, spd2 = {0.8, 2.2}, sz1 = {1.1, 2.0}, sz2 = {0.55, 0.08}, life1 = {0.75, 1.25}, life2 = {0.6, 1.05}, drag = 2.0, rot = {-40, 40}, glowSz = {3.4, 4.2}, acc = Vector3.new(0, 1.2, 0) },
+        ["Frost Nova"]       = { c1 = Color3.fromRGB(95, 225, 255),  c2 = Color3.fromRGB(225, 250, 255), tex1 = "rbxassetid://15415212938", tex2 = "rbxassetid://98684562331075",  le1 = 0.9,  r1 = 14, r2 = 18, spd1 = {0.6, 1.7}, spd2 = {1.0, 2.6}, sz1 = {1.3, 2.3}, sz2 = {0.38, 0.08}, life1 = {0.9, 1.5}, life2 = {0.8, 1.35}, drag = 2.2, rot = {-110, 110}, glowSz = {3.2, 4.0}, acc = Vector3.new(0, 0.8, 0) },
+        ["Cyber Matrix"]     = { c1 = Color3.fromRGB(0, 255, 195),   c2 = Color3.fromRGB(80, 175, 255),  tex1 = "rbxassetid://125125765194784", tex2 = "rbxassetid://17652972401",   le1 = 1.0,  r1 = 15, r2 = 16, spd1 = {2.4, 4.8}, spd2 = {3.2, 6.0}, sz1 = {0.8, 1.5}, sz2 = {0.32, 0.05}, life1 = {0.5, 0.95}, life2 = {0.4, 0.8}, drag = 1.1, rot = {0, 0}, glowSz = {3.0, 3.8}, acc = Vector3.new(0, 2.8, 0) },
+        ["Blood Moon"]       = { c1 = Color3.fromRGB(235, 20, 85),   c2 = Color3.fromRGB(255, 95, 155),  tex1 = "rbxassetid://16860419961", tex2 = "rbxassetid://17652972401",     le1 = 0.95, r1 = 16, r2 = 15, spd1 = {1.1, 2.6}, spd2 = {2.0, 4.2}, sz1 = {1.1, 2.0}, sz2 = {0.34, 0.05}, life1 = {0.75, 1.3}, life2 = {0.65, 1.15}, drag = 1.6, rot = {-100, 100}, glowSz = {3.4, 4.2}, acc = Vector3.new(0, 1.8, 0) },
+        ["Starlight Galaxy"] = { c1 = Color3.fromRGB(145, 100, 255), c2 = Color3.fromRGB(240, 210, 255), tex1 = "rbxassetid://135611124886147", tex2 = "rbxassetid://98684562331075", le1 = 1.0,  r1 = 14, r2 = 20, spd1 = {0.6, 1.7}, spd2 = {1.1, 2.8}, sz1 = {1.1, 2.1}, sz2 = {0.36, 0.06}, life1 = {0.9, 1.5}, life2 = {0.8, 1.4}, drag = 2.0, rot = {-75, 75}, glowSz = {3.5, 4.4}, acc = Vector3.new(0, 0.9, 0) },
+        ["Void Lightning"]   = { c1 = Color3.fromRGB(135, 45, 255),  c2 = Color3.fromRGB(235, 225, 255), tex1 = "rbxassetid://94299836143369", tex2 = "rbxassetid://16509892607",  le1 = 0.0,  r1 = 18, r2 = 14, spd1 = {1.4, 3.2}, spd2 = {2.4, 5.2}, sz1 = {1.2, 2.2}, sz2 = {0.48, 0.06}, life1 = {0.6, 1.05}, life2 = {0.35, 0.65}, drag = 2.0, rot = {-160, 160}, glowSz = {3.2, 4.0}, acc = Vector3.new(0, 2.2, 0) },
     }
     local function restoreKorblox()
         for inst, tr in pairs(extraCos.korbloxOrig) do
@@ -17538,6 +18154,11 @@ do
     end
 
     local function getFloorData(char, hrp)
+        local nowF = os.clock()
+        local posF = hrp.Position
+        if extraCos._flY and extraCos._flPos and (nowF - (extraCos._flClk or 0)) < 0.05 and (posF - extraCos._flPos).Magnitude < 0.6 then
+            return extraCos._flY, extraCos._flN
+        end
         if not cosRayParams then
             local rp = RaycastParams.new()
             rp.FilterType = Enum.RaycastFilterType.Exclude
@@ -17553,11 +18174,11 @@ do
             end
             cosRayParams.FilterDescendantsInstances = filt
         end
-        local hit = Workspace:Raycast(hrp.Position, Vector3.new(0, -12, 0), cosRayParams)
-        if hit then
-            return hit.Position.Y, hit.Normal
-        end
-        return hrp.Position.Y - 2.95, Vector3.new(0, 1, 0)
+        local hit = Workspace:Raycast(posF, Vector3.new(0, -12, 0), cosRayParams)
+        local fy = hit and hit.Position.Y or (posF.Y - 2.95)
+        local fn = hit and hit.Normal or Vector3.new(0, 1, 0)
+        extraCos._flY, extraCos._flN, extraCos._flPos, extraCos._flClk = fy, fn, posF, nowF
+        return fy, fn
     end
 
     local function makeGroundCF(x, y, z, normal)
@@ -17701,43 +18322,63 @@ do
             local e = allocBeam(usedBeams, folder)
             e.p0.CFrame = cf0
             e.p1.CFrame = cf1
-            local hotCol = col:Lerp(WHITE_COL, 0.14)
             local bA = e.bAura
             local wantTex = tex or COS_GLOW_TEX
             local wantSpd = texSpd or 0
             local wantMode = (wantSpd ~= 0) and Enum.TextureMode.Wrap or Enum.TextureMode.Stretch
+            local wantSegs = (c0 == 0 and c1 == 0) and 1 or 10
             if bA.Texture ~= wantTex then bA.Texture = wantTex end
             if bA.TextureMode ~= wantMode then bA.TextureMode = wantMode end
             if bA.TextureSpeed ~= wantSpd then bA.TextureSpeed = wantSpd end
+            if bA.Segments ~= wantSegs then bA.Segments = wantSegs end
             bA.Width0 = w0Aura
             bA.Width1 = w1Aura
             bA.CurveSize0 = c0
             bA.CurveSize1 = c1
-            bA.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, hotCol),
-                ColorSequenceKeypoint.new(0.42, col),
-                ColorSequenceKeypoint.new(1, col),
-            })
+            local colChanged = (e.lastCol ~= col)
+            if colChanged then
+                e.lastCol = col
+                local hotCol = col:Lerp(WHITE_COL, 0.14)
+                e.lastHotCol = hotCol
+                bA.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, hotCol),
+                    ColorSequenceKeypoint.new(0.42, col),
+                    ColorSequenceKeypoint.new(1, col),
+                })
+            end
             if bA.Transparency ~= auraTrans then bA.Transparency = auraTrans end
-            pcall(function() bA.Brightness = auraBright or 1.55 end)
+            local ab = auraBright or 1.55
+            if e.lastABr ~= ab then
+                e.lastABr = ab
+                bA.Brightness = ab
+            end
             if not bA.Enabled then bA.Enabled = true end
 
             local bC = e.bCore
             if (w0Core or 0) <= 0 and (w1Core or 0) <= 0 then
                 if bC.Enabled then bC.Enabled = false end
             else
+                if bC.Segments ~= wantSegs then bC.Segments = wantSegs end
                 bC.Width0 = w0Core
                 bC.Width1 = w1Core
                 bC.CurveSize0 = c0
                 bC.CurveSize1 = c1
-                bC.Color = ColorSequence.new({
-                    ColorSequenceKeypoint.new(0, hotCol:Lerp(WHITE_COL, 0.18)),
-                    ColorSequenceKeypoint.new(0.35, hotCol),
-                    ColorSequenceKeypoint.new(0.80, col),
-                    ColorSequenceKeypoint.new(1, col),
-                })
+                if colChanged or e.lastCoreCol ~= col then
+                    e.lastCoreCol = col
+                    local hotCol = e.lastHotCol or col:Lerp(WHITE_COL, 0.14)
+                    bC.Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0, hotCol:Lerp(WHITE_COL, 0.18)),
+                        ColorSequenceKeypoint.new(0.35, hotCol),
+                        ColorSequenceKeypoint.new(0.80, col),
+                        ColorSequenceKeypoint.new(1, col),
+                    })
+                end
                 if bC.Transparency ~= coreTrans then bC.Transparency = coreTrans end
-                pcall(function() bC.Brightness = coreBright or 1.40 end)
+                local cb = coreBright or 1.40
+                if e.lastCBr ~= cb then
+                    e.lastCBr = cb
+                    bC.Brightness = cb
+                end
                 if not bC.Enabled then bC.Enabled = true end
             end
         end
@@ -19151,7 +19792,7 @@ do
                     extraCos.lastWalkPos = curPos
                     local stepCF = makeGroundCF(hrp.Position.X, fy + 0.055, hrp.Position.Z, fn)
                     local stepCol = getCosColor(wwCol, now, (now * 0.25) % 1)
-                    if #extraCos.walkWaves >= 4 then table.remove(extraCos.walkWaves, 1) end
+                    if #extraCos.walkWaves >= 3 then table.remove(extraCos.walkWaves, 1) end
                     table.insert(extraCos.walkWaves, {
                         cf = stepCF,
                         born = now,
@@ -19459,7 +20100,7 @@ do
                 em0.Name = "AuraTorsoGlow"
                 em0.Texture = COS_AURA_TEX
                 em0.LockedToPart = true
-                em0.Rate = 7
+                em0.Rate = 4
                 em0.Speed = NR(0.02, 0.08)
                 em0.Lifetime = NR(0.85, 1.25)
                 em0.RotSpeed = NR(-28, 28)
@@ -19607,20 +20248,20 @@ do
                         placePlasmaBeam(CFrame.new(p0), CFrame.new(p1), 0.48, 1.55, 0.12, 0.04, 0, 0, (fIdx % 2 == 0) and c2 or c1, rayA, rayC, 1.9, 2.0, COS_GLOW_TEX, 0)
                     end
                 elseif styleName == "Celestial Gold" then
-                    -- Ref-1 & Ref-3 golden volumetric God-Ray sunburst (12 radiating flaring sunbeams!) + dual curved angelic sanctuary ribbons
+                    -- Ref-1 & Ref-3 golden volumetric God-Ray sunburst (8 radiating flaring sunbeams) + dual curved angelic sanctuary ribbons
                     local camRight = cam.CFrame.RightVector
                     local camUp = cam.CFrame.UpVector
                     local camBack = cam.CFrame.LookVector * 0.35
-                    for i = 1, 12 do
-                        local a = now * 0.45 + (i / 12) * (math.pi * 2)
+                    for i = 1, 8 do
+                        local a = now * 0.45 + (i / 8) * (math.pi * 2)
                         local d = (camRight * math.cos(a) + camUp * math.sin(a) + camBack).Unit
                         local pulse = math.sin(now * 2.6 + i * 1.9)
-                        local len = ((i % 2 == 0) and 4.4 or 3.1) + pulse * 0.75
-                        local wTip = ((i % 2 == 0) and 2.15 or 1.45) + pulse * 0.25
+                        local len = ((i % 2 == 0) and 4.3 or 3.1) + pulse * 0.70
+                        local wTip = ((i % 2 == 0) and 2.15 or 1.50) + pulse * 0.22
                         placePlasmaBeam(
                             CFrame.new(cPosA + d * 0.22),
                             CFrame.new(cPosA + d * len),
-                            0.36, wTip, 0.12, 0.32, 0, 0,
+                            0.38, wTip, 0.12, 0.30, 0, 0,
                             (i % 2 == 0) and c1 or c2,
                             rayA, rayC, 2.15, 2.35, COS_GLOW_TEX, 0
                         )
@@ -19680,20 +20321,20 @@ do
                     local mCF = CFrame.new(cPosA + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0.55, now * 1.4, -0.28)
                     placeCurvedArc(mCF, 2.65, -1.35, 2.70, 0, 0, 0.85, 0.85, 0.16, 0.16, c2, ribA, ribC, 2.2, 2.4, COS_GLOW_TEX, 0)
                 elseif styleName == "Starlight Galaxy" then
-                    -- Ref-1 & Ref-3 exact violet-lavender volumetric God-Ray light burst (14 soft flaring rays!) + inclined curved cosmic galaxy spiral
+                    -- Ref-1 & Ref-3 violet-lavender volumetric God-Ray light burst (8 soft flaring rays) + inclined curved cosmic galaxy spiral
                     local camRight = cam.CFrame.RightVector
                     local camUp = cam.CFrame.UpVector
                     local camBack = cam.CFrame.LookVector * 0.4
-                    for i = 1, 14 do
-                        local a = now * 0.38 + (i / 14) * (math.pi * 2)
+                    for i = 1, 8 do
+                        local a = now * 0.38 + (i / 8) * (math.pi * 2)
                         local d = (camRight * math.cos(a) + camUp * math.sin(a) + camBack).Unit
                         local pulse = math.sin(now * 2.4 + i * 1.65)
-                        local len = ((i % 3 == 0) and 4.8 or ((i % 2 == 0) and 3.8 or 2.9)) + pulse * 0.72
-                        local wTip = ((i % 3 == 0) and 2.30 or 1.65) + pulse * 0.25
+                        local len = ((i % 2 == 0) and 4.5 or 3.2) + pulse * 0.68
+                        local wTip = ((i % 2 == 0) and 2.25 or 1.65) + pulse * 0.22
                         placePlasmaBeam(
                             CFrame.new(cPosA + d * 0.20),
                             CFrame.new(cPosA + d * len),
-                            0.42, wTip, 0.14, 0.36, 0, 0,
+                            0.42, wTip, 0.14, 0.34, 0, 0,
                             (i % 2 == 0) and c2 or c1,
                             rayA, rayC, 2.15, 2.35, COS_GLOW_TEX, 0
                         )
