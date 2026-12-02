@@ -1,3 +1,16 @@
+local SafeQueryDescendants = (function()
+    local ok, fn = pcall(function() return game.QueryDescendants end)
+    local hasQD = ok and typeof(fn) == "function"
+    return function(root, sel)
+        if not root then return {} end
+        if hasQD and type(sel) == "string" and sel ~= "" then
+            local okQ, res = pcall(root.QueryDescendants, root, sel)
+            if okQ and type(res) == "table" then return res end
+        end
+        return root:GetDescendants()
+    end
+end)()
+
 local function CreateNexaraCustomUI(ctx)
     ctx = ctx or {}
     local Config = ctx.Config or _G.Nexara_Config or (getgenv and getgenv().Config) or {}
@@ -969,7 +982,7 @@ local function CreateNexaraCustomUI(ctx)
             if typeof(container) ~= "Instance" or hookedFontContainers[container] then return end
             hookedFontContainers[container] = true
             table.insert(fontContainers, container)
-            for _, d in ipairs(container:GetDescendants()) do
+            for _, d in ipairs(SafeQueryDescendants(container, "TextLabel, TextButton, TextBox")) do
                 Theme.ApplyFontToObject(d)
             end
             ConnectUI(container.DescendantAdded, function(inst)
@@ -996,7 +1009,7 @@ local function CreateNexaraCustomUI(ctx)
             for i = #fontContainers, 1, -1 do
                 local c = fontContainers[i]
                 if c and c.Parent then
-                    for _, d in ipairs(c:GetDescendants()) do
+                    for _, d in ipairs(SafeQueryDescendants(c, "TextLabel, TextButton, TextBox")) do
                         Theme.ApplyFontToObject(d)
                     end
                 else
@@ -1829,7 +1842,7 @@ local function CreateNexaraCustomUI(ctx)
             if not tagged then
                 tagged = true
                 tagInstance(MainFrame)
-                for _, d in ipairs(ScreenGui:GetDescendants()) do
+                for _, d in ipairs(SafeQueryDescendants(ScreenGui, "GuiObject, UIStroke")) do
                     tagInstance(d)
                 end
                 ConnectUI(ScreenGui.DescendantAdded, function(inst)
@@ -1880,7 +1893,7 @@ local function CreateNexaraCustomUI(ctx)
             end
 
             applyToInstance(MainFrame, hasImg, uiTrans)
-            for _, d in ipairs(ScreenGui:GetDescendants()) do
+            for _, d in ipairs(SafeQueryDescendants(ScreenGui, "GuiObject, UIStroke")) do
                 applyToInstance(d, hasImg, uiTrans)
             end
             if Theme._syncNeonGlow then pcall(Theme._syncNeonGlow) end
@@ -4065,6 +4078,8 @@ local function CreateNexaraCustomUI(ctx)
         ["Perfect Landing (Drop Boost)"] = "Perfect Landing (เร่งสปีดหลังตกสูง)",
         ["Drop Boost Cooldown"] = "คูลดาวน์เร่งสปีดหลังตกสูง",
         ["Flowstate (Gen Boost)"] = "Flowstate (เร่งซ่อมเครื่อง)",
+        ["Snake Step (Crouch +100%)"] = "Snake Step (ย่องไว +100%)",
+        ["Hyperactive (Walk +20%)"] = "Hyperactive (เดินไว +20%)",
         ["No Fall Stun"] = "ตกจากที่สูงไม่สโลว์",
         ["Fake Backwards"] = "หันหลังหลอกคิลเลอร์",
         ["Run While Downed"] = "เดิน/วิ่งตอนล้ม (God Mode)",
@@ -4072,6 +4087,9 @@ local function CreateNexaraCustomUI(ctx)
         ["TP to Pallet"] = "วาปไปล้มไม้",
         ["Trigger Distance"] = "ระยะที่เริ่มทำงาน",
         ["Hook Silent Aim"] = "ล็อกเป้าตะขอ Butcher",
+        ["Flask Silent Aim"] = "ล็อกเป้าปาขวด Cure",
+        ["Skill Lock"] = "ล็อกสกิลพุ่งจับ",
+        ["Auto Stalk (No Slow)"] = "ออโต้ส่องรอบตัว (ไม่สโลว์)",
         ["Lunge Aim Lock"] = "ล็อกเป้าตอนพุ่งฟัน",
         ["Adjust camera zoom & stretched view"] = "ปรับมุมมองกว้าง (FOV) และภาพยืดหน้าจอ",
         ["Show who the Killer is before match starts"] = "แสดงชื่อคิลเลอร์ล่วงหน้าก่อนเริ่มเกม",
@@ -4090,7 +4108,9 @@ local function CreateNexaraCustomUI(ctx)
         ["Auto-drop nearby pallets when Killer is close"] = "ล้มไม้ใกล้ตัวอัตโนมัติเมื่อคิลเลอร์เข้าใกล้",
         ["Press keybind to dash forward quickly"] = "กดปุ่มเพื่อพุ่งตัวไปข้างหน้าอย่างรวดเร็ว",
         ["Aim assist for Butcher's hook throw"] = "ช่วยเล็งตะขอของ Butcher ให้โดนแม่นขึ้น",
+        ["Silent aim assist for Cure's thrown flask"] = "ช่วยเล็งขวดของ Cure ให้โดนผู้รอดชีวิตอัตโนมัติ",
         ["Lock camera onto Survivors during Dash"] = "ล็อกกล้องตาม Survivor ระหว่างพุ่งสกิล Hidden",
+        ["Grab dash lock & 360° auto stalk without slow"] = "ล็อกสกิลพุ่งจับและออโต้ส่องรอบตัวโดยไม่ติดสโลว์",
         ["Killer attack aim, vault & chase speed"] = "ช่วยเล็งตอนพุ่งฟัน ข้ามไว และเพิ่มสปีดไล่ล่า",
         ["Brighten dark maps & remove fog"] = "เพิ่มความสว่างแมพมืดและลบหมอกออก",
         ["Custom time of day, brightness & shadows"] = "ปรับเวลา แสงสว่าง และเงาของแมพ",
@@ -4435,6 +4455,8 @@ local function CreateNexaraCustomUI(ctx)
         ["Perfect Landing (Drop Boost)"] = "Perfect Landing (ускор. падения)",
         ["Drop Boost Cooldown"] = "Кулдаун ускор. падения",
         ["Flowstate (Gen Boost)"] = "Flowstate (ускор. генератора)",
+        ["Snake Step (Crouch +100%)"] = "Snake Step (присед +100%)",
+        ["Hyperactive (Walk +20%)"] = "Hyperactive (ходьба +20%)",
         ["No Fall Stun"] = "Без замедл. падения",
         ["Fake Backwards"] = "Ложный взгляд назад",
         ["Run While Downed"] = "Бег в нокдауне",
@@ -4442,6 +4464,9 @@ local function CreateNexaraCustomUI(ctx)
         ["TP to Pallet"] = "ТП к паллете",
         ["Trigger Distance"] = "Дистанция срабатывания",
         ["Hook Silent Aim"] = "Тихий аим крюка Butcher",
+        ["Flask Silent Aim"] = "Тихий аим колбы Cure",
+        ["Skill Lock"] = "Захват навыка рывка",
+        ["Auto Stalk (No Slow)"] = "Авто-сталкинг 360° (без замедления)",
         ["Lunge Aim Lock"] = "Аим при выпаде",
         ["Adjust camera zoom & stretched view"] = "Настройка FOV и растяжения экрана",
         ["Show who the Killer is before match starts"] = "Показать киллера до начала матча",
@@ -4460,7 +4485,9 @@ local function CreateNexaraCustomUI(ctx)
         ["Auto-drop nearby pallets when Killer is close"] = "Авто-сброс ближайшей паллеты у киллера",
         ["Press keybind to dash forward quickly"] = "Рывок вперед по нажатию клавиши",
         ["Aim assist for Butcher's hook throw"] = "Помощь прицеливания для крюка Butcher",
+        ["Silent aim assist for Cure's thrown flask"] = "Авто-наведение броска колбы Cure",
         ["Lock camera onto Survivors during Dash"] = "Захват камеры на выживших во время рывка",
+        ["Grab dash lock & 360° auto stalk without slow"] = "Захват рывка и авто-сталкинг 360° без замедления",
         ["Killer attack aim, vault & chase speed"] = "Аим выпада, быстрый перелаз и скорость погони",
         ["Brighten dark maps & remove fog"] = "Осветлить темные карты и убрать туман",
         ["Custom time of day, brightness & shadows"] = "Настройка времени суток, яркости и теней",
@@ -4805,6 +4832,8 @@ local function CreateNexaraCustomUI(ctx)
         ["Perfect Landing (Drop Boost)"] = "Perfect Landing (Boost queda)",
         ["Drop Boost Cooldown"] = "Recarga boost de queda",
         ["Flowstate (Gen Boost)"] = "Flowstate (Boost gerador)",
+        ["Snake Step (Crouch +100%)"] = "Snake Step (Agachar +100%)",
+        ["Hyperactive (Walk +20%)"] = "Hyperactive (Andar +20%)",
         ["No Fall Stun"] = "Sem lentidão ao cair",
         ["Fake Backwards"] = "Costas falsas (Juke)",
         ["Run While Downed"] = "Correr Derrubado",
@@ -4812,6 +4841,9 @@ local function CreateNexaraCustomUI(ctx)
         ["TP to Pallet"] = "TP para pallet",
         ["Trigger Distance"] = "Distância de ativação",
         ["Hook Silent Aim"] = "Silent Aim Gancho Butcher",
+        ["Flask Silent Aim"] = "Silent Aim Frasco Cure",
+        ["Skill Lock"] = "Travar Skill de Avanço",
+        ["Auto Stalk (No Slow)"] = "Auto Stalk 360° (Sem Lentidão)",
         ["Lunge Aim Lock"] = "Travar mira no golpe",
         ["Adjust camera zoom & stretched view"] = "Ajuste FOV e tela esticada",
         ["Show who the Killer is before match starts"] = "Mostra quem é o Killer antes da partida",
@@ -4830,7 +4862,9 @@ local function CreateNexaraCustomUI(ctx)
         ["Auto-drop nearby pallets when Killer is close"] = "Derruba pallets quando o Killer se aproxima",
         ["Press keybind to dash forward quickly"] = "Aperte a tecla para dar dash rápido",
         ["Aim assist for Butcher's hook throw"] = "Assistência de mira para o gancho do Butcher",
+        ["Silent aim assist for Cure's thrown flask"] = "Mira assistida para o frasco arremessado do Cure",
         ["Lock camera onto Survivors during Dash"] = "Trava a câmera nos Survivors durante o Dash",
+        ["Grab dash lock & 360° auto stalk without slow"] = "Trava o avanço de agarre e auto stalk 360° sem lentidão",
         ["Killer attack aim, vault & chase speed"] = "Mira de golpe, pulo rápido e velocidade",
         ["Brighten dark maps & remove fog"] = "Ilumine mapas escuros e remova a névoa",
         ["Custom time of day, brightness & shadows"] = "Personalize horário, brilho e sombras",
@@ -5175,6 +5209,8 @@ local function CreateNexaraCustomUI(ctx)
         ["Perfect Landing (Drop Boost)"] = "Perfect Landing (Boost caída)",
         ["Drop Boost Cooldown"] = "Recarga boost de caída",
         ["Flowstate (Gen Boost)"] = "Flowstate (Boost generador)",
+        ["Snake Step (Crouch +100%)"] = "Snake Step (Agachado +100%)",
+        ["Hyperactive (Walk +20%)"] = "Hyperactive (Caminar +20%)",
         ["No Fall Stun"] = "Sin freno al caer",
         ["Fake Backwards"] = "Espalda falsa (Juke)",
         ["Run While Downed"] = "Correr Derribado",
@@ -5182,6 +5218,9 @@ local function CreateNexaraCustomUI(ctx)
         ["TP to Pallet"] = "TP al pallet",
         ["Trigger Distance"] = "Distancia de activación",
         ["Hook Silent Aim"] = "Silent Aim Gancho Butcher",
+        ["Flask Silent Aim"] = "Silent Aim Frasco Cure",
+        ["Skill Lock"] = "Fijar Habilidad de Embestida",
+        ["Auto Stalk (No Slow)"] = "Auto Stalk 360° (Sin Lentitud)",
         ["Lunge Aim Lock"] = "Fijar mira en ataque",
         ["Adjust camera zoom & stretched view"] = "Ajusta FOV y pantalla estirada",
         ["Show who the Killer is before match starts"] = "Muestra quién es el Killer antes de iniciar",
@@ -5200,7 +5239,9 @@ local function CreateNexaraCustomUI(ctx)
         ["Auto-drop nearby pallets when Killer is close"] = "Tira pallets cercanos cuando el Killer se acerca",
         ["Press keybind to dash forward quickly"] = "Pulsa la tecla para hacer dash hacia adelante",
         ["Aim assist for Butcher's hook throw"] = "Asistencia de mira para el gancho de Butcher",
+        ["Silent aim assist for Cure's thrown flask"] = "Autoapuntado para el frasco lanzado de Cure",
         ["Lock camera onto Survivors during Dash"] = "Fija la cámara en Survivors durante el Dash",
+        ["Grab dash lock & 360° auto stalk without slow"] = "Fija la embestida de agarre y auto stalk 360° sin lentitud",
         ["Killer attack aim, vault & chase speed"] = "Mira de ataque, salto rápido y velocidad",
         ["Brighten dark maps & remove fog"] = "Ilumina mapas oscuros y quita la niebla",
         ["Custom time of day, brightness & shadows"] = "Personaliza hora, brillo y sombras",
@@ -5366,7 +5407,7 @@ local function CreateNexaraCustomUI(ctx)
             end
             SearchInput.PlaceholderText = trText(origPh, lang)
         end
-        for _, inst in ipairs(MainFrame:GetDescendants()) do
+        for _, inst in ipairs(SafeQueryDescendants(MainFrame, "TextLabel, TextButton")) do
             if not inst:GetAttribute("Nexara_LangIgnore") and (inst:IsA("TextLabel") or inst:IsA("TextButton")) then
                 local orig = inst:GetAttribute("Nexara_OrigEN")
                 if not orig then
@@ -10977,6 +11018,14 @@ local function CreateNexaraCustomUI(ctx)
         Config.Surv_FlowstateCd = s
         if Config.Surv_Flowstate and ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
     end)
+    W.survSnakeStep = FakePerkMod:AddCheckbox("Snake Step (Crouch +100%)", Config.Surv_SnakeStep, nil, function(v)
+        Config.Surv_SnakeStep = (v == true)
+        if ctx and ctx.SyncSnakeStep then pcall(ctx.SyncSnakeStep) end
+    end)
+    W.survHyperactive = FakePerkMod:AddCheckbox("Hyperactive (Walk +20%)", Config.Surv_Hyperactive, nil, function(v)
+        Config.Surv_Hyperactive = (v == true)
+        if ctx and ctx.SyncHyperactive then pcall(ctx.SyncHyperactive) end
+    end)
 
     local AutoDodgeMod = WindowObj:CreateModule("Miscellaneous_Survivor", "Left", "Auto Dodge", "Automatically dodge Killer projectiles & slashes")
     W.abyssCrouch = AutoDodgeMod:AddCheckbox("Auto Crouch (Abyss Slash)", Config.AutoCrouch_Abyss, nil, function(v)
@@ -11382,6 +11431,19 @@ local function CreateNexaraCustomUI(ctx)
         end
     end)
 
+    local KillerCureMod = WindowObj:CreateModule("Miscellaneous_Killer", "Left", "Cure", "Silent aim assist for Cure's thrown flask")
+    W.cureFlaskSilent = KillerCureMod:AddCheckbox("Flask Silent Aim", Config.Cure_FlaskSilentAim, nil, function(v)
+        Config.Cure_FlaskSilentAim = v
+        if v and TofCombat and TofCombat.EnsureCureHooks then
+            pcall(TofCombat.EnsureCureHooks)
+        else
+            if TofCombat and TofCombat.HideButcherDrawings and not Config.Butcher_HookSilentAim then
+                pcall(TofCombat.HideButcherDrawings)
+            end
+            if _G.Nexara_VD_RefreshNamecall then pcall(_G.Nexara_VD_RefreshNamecall) end
+        end
+    end)
+
     local KillerHiddenMod = WindowObj:CreateModule("Miscellaneous_Killer", "Left", "Hidden", "Lock camera onto Survivors during Dash")
     W.hiddenDashLock = KillerHiddenMod:AddCheckboxWithSlider("Dash Lock", Config.Hidden_DashLock, 10, 30, math.floor(Config.Hidden_LockSmooth or 22), "", "Smooth", function(v)
         Config.Hidden_DashLock = v
@@ -11392,6 +11454,26 @@ local function CreateNexaraCustomUI(ctx)
         end
     end, function(s)
         Config.Hidden_LockSmooth = s
+    end)
+
+    local KillerStalkerMod = WindowObj:CreateModule("Miscellaneous_Killer", "Left", "Stalker", "Grab dash lock & 360° auto stalk without slow")
+    W.stalkerSkillLock = KillerStalkerMod:AddCheckbox("Skill Lock", Config.Stalker_SkillLock, nil, function(v)
+        Config.Stalker_SkillLock = v
+        if v and TofCombat and TofCombat.EnsureStalkerHooks then
+            pcall(TofCombat.EnsureStalkerHooks)
+        elseif not v and TofCombat and TofCombat.ClearStalkerLock then
+            pcall(TofCombat.ClearStalkerLock)
+        end
+        if _G.Nexara_VD_RefreshNamecall then pcall(_G.Nexara_VD_RefreshNamecall) end
+    end)
+    W.stalkerAutoStalk = KillerStalkerMod:AddCheckbox("Auto Stalk (No Slow)", Config.Stalker_AutoStalk, nil, function(v)
+        Config.Stalker_AutoStalk = v
+        if v and TofCombat and TofCombat.EnsureStalkerHooks then
+            pcall(TofCombat.EnsureStalkerHooks)
+        elseif not v and TofCombat and TofCombat.StopAutoStalk then
+            pcall(TofCombat.StopAutoStalk)
+        end
+        if _G.Nexara_VD_RefreshNamecall then pcall(_G.Nexara_VD_RefreshNamecall) end
     end)
 
     local KillerCombatMod = WindowObj:CreateModule("Miscellaneous_Killer", "Right", "Combat", "Killer attack aim, vault & chase speed")
@@ -12058,6 +12140,14 @@ local function CreateNexaraCustomUI(ctx)
             W.survFlowstate.SetSlider(math.clamp(math.floor(tonumber(Config.Surv_FlowstateCd) or 30), 0, 60), true)
             if ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
         end
+        if W.survSnakeStep then
+            W.survSnakeStep.Set(Config.Surv_SnakeStep == true, true)
+            if ctx and ctx.SyncSnakeStep then pcall(ctx.SyncSnakeStep) end
+        end
+        if W.survHyperactive then
+            W.survHyperactive.Set(Config.Surv_Hyperactive == true, true)
+            if ctx and ctx.SyncHyperactive then pcall(ctx.SyncHyperactive) end
+        end
         if W.abyssCrouch then W.abyssCrouch.Set(Config.AutoCrouch_Abyss == true, true) end
         if W.veilDodge then
             W.veilDodge.Set(Config.AutoDodge_Veil == true, true)
@@ -12131,10 +12221,13 @@ local function CreateNexaraCustomUI(ctx)
         end
         if W.riotAim then W.riotAim.Set(Config.RiotShield_AimEnabled == true, true) end
         if W.butcherHookSilent then W.butcherHookSilent.Set(Config.Butcher_HookSilentAim == true, true) end
+        if W.cureFlaskSilent then W.cureFlaskSilent.Set(Config.Cure_FlaskSilentAim == true, true) end
         if W.hiddenDashLock then
             W.hiddenDashLock.Set(Config.Hidden_DashLock == true, true)
             W.hiddenDashLock.SetSlider(math.floor(Config.Hidden_LockSmooth or 22), true)
         end
+        if W.stalkerSkillLock then W.stalkerSkillLock.Set(Config.Stalker_SkillLock == true, true) end
+        if W.stalkerAutoStalk then W.stalkerAutoStalk.Set(Config.Stalker_AutoStalk == true, true) end
         if W.killerLungeLock then
             W.killerLungeLock.Set(Config.Killer_LungeLock == true, true)
             W.killerLungeLock.SetSlider(math.floor(Config.Killer_LungeLockSmooth or 18), true)
@@ -14461,7 +14554,7 @@ local function CreateNexaraCustomUI(ctx)
                     local subES = subName and ((Theme.TrText and Theme.TrText(subName, "ES")) or subName) or ""
                     local scroll = pageGroup:FindFirstChild("PageScroll")
 
-                    for _, card in ipairs(pageGroup:GetDescendants()) do
+                    for _, card in ipairs(SafeQueryDescendants(pageGroup, "Frame")) do
                         if card:IsA("Frame") and card.Name:sub(1, 5) == "Card_" then
                             local cardEN = card.Name:sub(6):gsub("_", " ")
                             for _, ch in ipairs(card:GetChildren()) do
@@ -14874,6 +14967,8 @@ local function CreateNexaraCustomUI(ctx)
         if ctx and ctx.SyncSurvVaultSpeed then pcall(ctx.SyncSurvVaultSpeed) end
         if ctx and ctx.SyncPerfectLanding then pcall(ctx.SyncPerfectLanding) end
         if ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
+        if ctx and ctx.SyncSnakeStep then pcall(ctx.SyncSnakeStep) end
+        if ctx and ctx.SyncHyperactive then pcall(ctx.SyncHyperactive) end
         if ctx and ctx.SyncConstSpeed then pcall(ctx.SyncConstSpeed) end
         if ctx and ctx.SyncNoTurnSlow then pcall(ctx.SyncNoTurnSlow) end
         if ctx and ctx.SyncWalkWhileKnocked then pcall(ctx.SyncWalkWhileKnocked) end
@@ -14926,8 +15021,16 @@ local function CreateNexaraCustomUI(ctx)
         end
         if Config.Butcher_HookSilentAim and TofCombat and TofCombat.EnsureButcherHooks then
             pcall(TofCombat.EnsureButcherHooks)
+        elseif Config.Cure_FlaskSilentAim and TofCombat and TofCombat.EnsureCureHooks then
+            pcall(TofCombat.EnsureCureHooks)
         elseif TofCombat and TofCombat.HideButcherDrawings then
             pcall(TofCombat.HideButcherDrawings)
+        end
+        if (Config.Stalker_SkillLock or Config.Stalker_AutoStalk) and TofCombat and TofCombat.EnsureStalkerHooks then
+            pcall(TofCombat.EnsureStalkerHooks)
+        elseif TofCombat then
+            if TofCombat.StopAutoStalk then pcall(TofCombat.StopAutoStalk) end
+            if TofCombat.ClearStalkerLock then pcall(TofCombat.ClearStalkerLock) end
         end
         local ap = AutoParry or _G.AutoParry or (getgenv and getgenv().AutoParry) or _G.Nexara_VD_AutoParry
         if ap and ap.UpdateCircle then ap.LastCircleUpdateClock = nil; pcall(ap.UpdateCircle) end
@@ -15816,7 +15919,7 @@ do
             if clayCache.msApplied then return end
             clayCache.msApplied = true
             pcall(function()
-                for _, d in ipairs(ms:GetDescendants()) do
+                for _, d in ipairs(SafeQueryDescendants(ms, "MaterialVariant")) do
                     if d:IsA("MaterialVariant") then
                         if clayCache.mvMaps[d] == nil then
                             clayCache.mvMaps[d] = { d.ColorMap, d.NormalMap, d.RoughnessMap, d.MetalnessMap }
@@ -16056,7 +16159,18 @@ do
                             if not Nexara._ScriptRunning or containerScanGen[container] ~= myGen or not container.Parent then
                                 return
                             end
-                            local list = container:GetDescendants()
+                            local qParts = {}
+                            if Config.WorldCustom_SmoothWorld then
+                                qParts[#qParts + 1] = "BasePart, Decal, Texture, SurfaceAppearance, SpecialMesh"
+                            end
+                            if Config.WorldCustom_NoParticles then
+                                qParts[#qParts + 1] = "ParticleEmitter, Smoke, Fire, Sparkles, Trail"
+                            end
+                            if Config.WorldCustom_NoShadows and not Config.Fullbright then
+                                qParts[#qParts + 1] = "Light"
+                            end
+                            if #qParts == 0 then return end
+                            local list = SafeQueryDescendants(container, table.concat(qParts, ", "))
                             local sliceStart = os.clock()
                             for idx = 1, #list do
                                 if not Nexara._ScriptRunning or containerScanGen[container] ~= myGen or not container.Parent then
@@ -16469,7 +16583,7 @@ do
             end
             local char = LocalPlayer and LocalPlayer.Character
             if char then
-                for _, d in ipairs(char:GetDescendants()) do
+                for _, d in ipairs(SafeQueryDescendants(char, "#NexaraPersonalLantern")) do
                     if d.Name == "NexaraPersonalLantern" then pcall(_P.D, d) end
                 end
             end
@@ -17257,7 +17371,7 @@ do
             restoreBodyChams()
             bodyFx.char = char
             bodyFx.active = true
-            for _, d in ipairs(char:GetDescendants()) do
+            for _, d in ipairs(SafeQueryDescendants(char, "BasePart, SurfaceAppearance, Shirt, Pants, ShirtGraphic, SpecialMesh, Decal, Texture")) do
                 applyBodyInst(d, col, trans)
             end
             bodyFx.conn = char.DescendantAdded:Connect(function(d)
@@ -17275,7 +17389,7 @@ do
             end
             bodyFx.vm = vm
             if vm and vm.Parent then
-                for _, d in ipairs(vm:GetDescendants()) do
+                for _, d in ipairs(SafeQueryDescendants(vm, "BasePart, SurfaceAppearance, Shirt, Pants, ShirtGraphic, SpecialMesh, Decal, Texture")) do
                     applyBodyInst(d, col, trans)
                 end
                 bodyFx.vmConn = vm.DescendantAdded:Connect(function(d)
@@ -17300,11 +17414,11 @@ do
         local needRescan = (now - bodyFx.lastScan) >= 0.25
         if needRescan then
             bodyFx.lastScan = now
-            for _, d in ipairs(char:GetDescendants()) do
+            for _, d in ipairs(SafeQueryDescendants(char, "BasePart, SurfaceAppearance, Shirt, Pants, ShirtGraphic, SpecialMesh, Decal, Texture")) do
                 applyBodyInst(d, col, trans)
             end
             if vm and vm.Parent then
-                for _, d in ipairs(vm:GetDescendants()) do
+                for _, d in ipairs(SafeQueryDescendants(vm, "BasePart, SurfaceAppearance, Shirt, Pants, ShirtGraphic, SpecialMesh, Decal, Texture")) do
                     applyBodyInst(d, col, trans)
                 end
             end
