@@ -3867,6 +3867,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Progress"] = "เปอร์เซ็นต์",
         ["Tracers"] = "เส้นชี้เป้า",
         ["Pallet Chams"] = "ออร่าไม้",
+        ["Pallet Fill Opacity"] = "ความเข้มสีไม้",
         ["Pallet Name"] = "ชื่อไม้",
         ["Pallet Distance"] = "ระยะไม้",
         ["Pallet Max Distance"] = "ระยะมองไม้",
@@ -4077,7 +4078,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Vault Boost Cooldown"] = "คูลดาวน์เร่งสปีดหลังข้าม",
         ["Perfect Landing (Drop Boost)"] = "Perfect Landing (เร่งสปีดหลังตกสูง)",
         ["Drop Boost Cooldown"] = "คูลดาวน์เร่งสปีดหลังตกสูง",
-        ["Flowstate (Gen Boost)"] = "Flowstate (เร่งซ่อมเครื่อง)",
+        ["Flowstate (Fast Vault)"] = "Flowstate (ข้ามหน้าต่างไว)",
         ["Snake Step (Crouch +100%)"] = "Snake Step (ย่องไว +100%)",
         ["Hyperactive (Walk +20%)"] = "Hyperactive (เดินไว +20%)",
         ["No Fall Stun"] = "ตกจากที่สูงไม่สโลว์",
@@ -4244,6 +4245,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Progress"] = "Прогресс",
         ["Tracers"] = "Трейсеры",
         ["Pallet Chams"] = "Чамсы паллет",
+        ["Pallet Fill Opacity"] = "Прозрачность заливки паллет",
         ["Pallet Name"] = "Имя паллет",
         ["Pallet Distance"] = "Дист. паллет",
         ["Pallet Max Distance"] = "Макс. дист. паллет",
@@ -4454,7 +4456,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Vault Boost Cooldown"] = "Кулдаун ускор. перелаза",
         ["Perfect Landing (Drop Boost)"] = "Perfect Landing (ускор. падения)",
         ["Drop Boost Cooldown"] = "Кулдаун ускор. падения",
-        ["Flowstate (Gen Boost)"] = "Flowstate (ускор. генератора)",
+        ["Flowstate (Fast Vault)"] = "Flowstate (быстрый перелаз)",
         ["Snake Step (Crouch +100%)"] = "Snake Step (присед +100%)",
         ["Hyperactive (Walk +20%)"] = "Hyperactive (ходьба +20%)",
         ["No Fall Stun"] = "Без замедл. падения",
@@ -4621,6 +4623,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Progress"] = "Progresso",
         ["Tracers"] = "Linhas (Tracers)",
         ["Pallet Chams"] = "Chams de palete",
+        ["Pallet Fill Opacity"] = "Opacidade de palete",
         ["Pallet Name"] = "Nome do palete",
         ["Pallet Distance"] = "Dist. do palete",
         ["Pallet Max Distance"] = "Dist. máx. palete",
@@ -4831,7 +4834,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Vault Boost Cooldown"] = "Recarga boost de pulo",
         ["Perfect Landing (Drop Boost)"] = "Perfect Landing (Boost queda)",
         ["Drop Boost Cooldown"] = "Recarga boost de queda",
-        ["Flowstate (Gen Boost)"] = "Flowstate (Boost gerador)",
+        ["Flowstate (Fast Vault)"] = "Flowstate (Pulo rápido)",
         ["Snake Step (Crouch +100%)"] = "Snake Step (Agachar +100%)",
         ["Hyperactive (Walk +20%)"] = "Hyperactive (Andar +20%)",
         ["No Fall Stun"] = "Sem lentidão ao cair",
@@ -4998,6 +5001,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Progress"] = "Progreso",
         ["Tracers"] = "Líneas (Tracers)",
         ["Pallet Chams"] = "Chams de palé",
+        ["Pallet Fill Opacity"] = "Opacidad de palé",
         ["Pallet Name"] = "Nombre de palé",
         ["Pallet Distance"] = "Dist. de palé",
         ["Pallet Max Distance"] = "Dist. máx. palé",
@@ -5208,7 +5212,7 @@ local function CreateNexaraCustomUI(ctx)
         ["Vault Boost Cooldown"] = "Recarga boost de salto",
         ["Perfect Landing (Drop Boost)"] = "Perfect Landing (Boost caída)",
         ["Drop Boost Cooldown"] = "Recarga boost de caída",
-        ["Flowstate (Gen Boost)"] = "Flowstate (Boost generador)",
+        ["Flowstate (Fast Vault)"] = "Flowstate (Salto rápido)",
         ["Snake Step (Crouch +100%)"] = "Snake Step (Agachado +100%)",
         ["Hyperactive (Walk +20%)"] = "Hyperactive (Caminar +20%)",
         ["No Fall Stun"] = "Sin freno al caer",
@@ -10648,6 +10652,9 @@ local function CreateNexaraCustomUI(ctx)
         function(v) Config.ESP_PalletAura = v end,
         function(c) Config.Color_PalletAura = c end
     )
+    W.palAuraFill = PalletModule:AddSlider("Pallet Fill Opacity", 0, 100, math.floor(Config.PalletChamsFill or 0), "%", function(v)
+        Config.PalletChamsFill = v
+    end)
     W.palName = PalletModule:AddCheckbox("Pallet Name", Config.ESP_PalletNames ~= nil and Config.ESP_PalletNames or Config.ESP_Pallets, Config.Color_PalletNames or Color3.fromRGB(255, 180, 50),
         function(v)
             Config.ESP_PalletNames = v
@@ -10771,6 +10778,7 @@ local function CreateNexaraCustomUI(ctx)
         W.gateName.Set((Config.ESP_ExitGateNames == true or (Config.ESP_ExitGateNames == nil and Config.ESP_ExitGates == true)), true); W.gateName.SetColor(Config.Color_ExitGates)
         W.gateDist.Set(Config.ESP_ExitGateDistance == true, true); W.gateDist.SetColor(Config.Color_ExitGates)
         W.palAura.Set(Config.ESP_PalletAura == true, true); W.palAura.SetColor(Config.Color_PalletAura)
+        W.palAuraFill.Set(math.floor(Config.PalletChamsFill or 0), true)
         W.palName.Set((Config.ESP_PalletNames == true or (Config.ESP_PalletNames == nil and Config.ESP_Pallets == true)), true); W.palName.SetColor(Config.Color_PalletNames)
         W.palDist.Set(Config.ESP_PalletDistance == true, true); W.palDist.SetColor(Config.Color_PalletNames)
         W.palMax.Set(math.clamp(Config.PalletMaxDist or 250, 20, 600), true)
@@ -11011,7 +11019,7 @@ local function CreateNexaraCustomUI(ctx)
     W.survPerfectLandingCd = FakePerkMod:AddSlider("Drop Boost Cooldown", 0, 60, math.clamp(math.floor(tonumber(Config.Surv_PerfectLandingCd) or 3), 0, 60), "s", function(v)
         Config.Surv_PerfectLandingCd = v
     end)
-    W.survFlowstate = FakePerkMod:AddCheckboxWithSlider("Flowstate (Gen Boost)", Config.Surv_Flowstate, 0, 60, math.clamp(math.floor(tonumber(Config.Surv_FlowstateCd) or 30), 0, 60), "s", "Cooldown", function(v)
+    W.survFlowstate = FakePerkMod:AddCheckboxWithSlider("Flowstate (Fast Vault)", Config.Surv_Flowstate, 0, 60, math.clamp(math.floor(tonumber(Config.Surv_FlowstateCd) or 30), 0, 60), "s", "Cooldown", function(v)
         Config.Surv_Flowstate = (v == true)
         if ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
     end, function(s)
@@ -16137,12 +16145,9 @@ do
                     if not hookedContainers[container] then
                         hookedContainers[container] = true
                         newlyHooked = true
-                        local handler = isMapCont and onWorldMapDescendant or onWorldContainerDescendant
-                        if isMapCont then
-                            if mapWorldDescConns[container] then pcall(_P.X, mapWorldDescConns[container]) end
-                            mapWorldDescConns[container] = container.DescendantAdded:Connect(handler)
-                        else
-                            table.insert(ScriptConnections, container.DescendantAdded:Connect(handler))
+                        -- For Map containers, defer DescendantAdded until after initial map streaming finishes so 20k-40k parts never storm mobile executors.
+                        if not isMapCont then
+                            table.insert(ScriptConnections, container.DescendantAdded:Connect(onWorldContainerDescendant))
                         end
                     end
                     -- Never re-scan Lobby/Terrain (5,000+ parts) on match transitions once already scanned unless toggle state changed.
@@ -16155,6 +16160,16 @@ do
                         task.spawn(function()
                             while Nexara._ScriptRunning and os.clock() < matchEndCooldownUntil do
                                 task.wait(0.25)
+                            end
+                            local isMobWorld = (Config.PlatformMode == "Mobile") or ((_G.Nexara_IsMobileDevice and _G.Nexara_IsMobileDevice()) == true)
+                            if isMapCont then
+                                -- Wait until intro/loading cutscene clears before querying the whole Map so mobile replication never stalls.
+                                local waitCap = os.clock() + (isMobWorld and 8.0 or 4.0)
+                                while Nexara._ScriptRunning and containerScanGen[container] == myGen and container.Parent
+                                    and os.clock() < waitCap and Nexara.IsCutsceneActive and Nexara.IsCutsceneActive() do
+                                    task.wait(0.30)
+                                end
+                                if isMobWorld then task.wait(0.6) end
                             end
                             if not Nexara._ScriptRunning or containerScanGen[container] ~= myGen or not container.Parent then
                                 return
@@ -16171,6 +16186,8 @@ do
                             end
                             if #qParts == 0 then return end
                             local list = SafeQueryDescendants(container, table.concat(qParts, ", "))
+                            local sliceBudget = isMobWorld and 0.0008 or 0.0012
+                            local sliceStep = isMobWorld and 4 or 6
                             local sliceStart = os.clock()
                             for idx = 1, #list do
                                 if not Nexara._ScriptRunning or containerScanGen[container] ~= myGen or not container.Parent then
@@ -16183,10 +16200,13 @@ do
                                     return
                                 end
                                 applyWorldDescendant(list[idx])
-                                if (idx % 6) == 0 and (os.clock() - sliceStart) >= 0.0012 then
+                                if (idx % sliceStep) == 0 and (os.clock() - sliceStart) >= sliceBudget then
                                     RunService.Heartbeat:Wait()
                                     sliceStart = os.clock()
                                 end
+                            end
+                            if isMapCont and Nexara._ScriptRunning and containerScanGen[container] == myGen and container.Parent and not mapWorldDescConns[container] then
+                                mapWorldDescConns[container] = container.DescendantAdded:Connect(onWorldMapDescendant)
                             end
                         end)
                     end
@@ -17031,7 +17051,8 @@ do
                 return
             end
             if Config.WorldCustom_SmoothWorld or Config.WorldCustom_NoParticles then
-                local delaySec = (ch.Name == "Lobby") and 3.2 or 1.8
+                local isMobCh = (Config.PlatformMode == "Mobile") or ((_G.Nexara_IsMobileDevice and _G.Nexara_IsMobileDevice()) == true)
+                local delaySec = (ch.Name == "Lobby") and 3.2 or (isMobCh and 4.0 or 2.2)
                 task.delay(delaySec, function()
                     if not Nexara._ScriptRunning or not ch.Parent then return end
                     if MAP_ONLY_CONTAINERS[ch.Name] and Nexara and Nexara.IsInLobby and Nexara.IsInLobby() then return end
