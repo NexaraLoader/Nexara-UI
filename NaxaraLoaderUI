@@ -806,7 +806,8 @@ local function CreateNexaraCustomUI(ctx)
     local UserInputService = game:GetService("UserInputService")
     local TweenService = game:GetService("TweenService")
     local RunService = game:GetService("RunService")
-    local CoreGui = game:GetService("CoreGui")
+    local okCg, CoreGui = pcall(function() return game:GetService("CoreGui") end)
+    if not okCg then CoreGui = nil end
 
     local function EnsureCap()
         if _G.Nexara_SafeExecMode then return end
@@ -861,11 +862,22 @@ local function CreateNexaraCustomUI(ctx)
     ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     pcall(function() ScreenGui.ScreenInsets = Enum.ScreenInsets.None end)
     pcall(function()
-        if gethui then ScreenGui.Parent = gethui()
-        elseif syn and syn.protect_gui then syn.protect_gui(ScreenGui); ScreenGui.Parent = CoreGui
-        elseif CoreGui then ScreenGui.Parent = CoreGui
-        else ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
+        if gethui then
+            local okH, h = pcall(gethui)
+            if okH and typeof(h) == "Instance" then ScreenGui.Parent = h end
+        end
     end)
+    if not ScreenGui.Parent and CoreGui then
+        pcall(function()
+            if syn and syn.protect_gui then pcall(syn.protect_gui, ScreenGui) end
+            ScreenGui.Parent = CoreGui
+        end)
+    end
+    if not ScreenGui.Parent and LocalPlayer then
+        pcall(function()
+            ScreenGui.Parent = LocalPlayer:FindFirstChildOfClass("PlayerGui") or LocalPlayer:WaitForChild("PlayerGui", 8)
+        end)
+    end
 
     local Theme = {
         Background = Color3.fromRGB(18, 18, 22),
@@ -4092,6 +4104,9 @@ local function CreateNexaraCustomUI(ctx)
         ["Skill Lock"] = "ล็อกสกิลพุ่งจับ",
         ["Auto Stalk (No Slow)"] = "ออโต้ส่องรอบตัว (ไม่สโลว์)",
         ["Lunge Aim Lock"] = "ล็อกเป้าตอนพุ่งฟัน",
+        ["Anti Blind"] = "กันตาบอด (ไฟฉาย)",
+        ["Corrupt Silent Aim"] = "สกิลคลื่นไม่ล็อคจอ (Silent Aim)",
+        ["Corrupt Aim Lock"] = "สกิลคลื่นล็อคจอ (Aim Lock)",
         ["Adjust camera zoom & stretched view"] = "ปรับมุมมองกว้าง (FOV) และภาพยืดหน้าจอ",
         ["Show who the Killer is before match starts"] = "แสดงชื่อคิลเลอร์ล่วงหน้าก่อนเริ่มเกม",
         ["Walk through the Killer without body-blocking"] = "เดินทะลุตัวคิลเลอร์ไม่ติดชน",
@@ -4470,6 +4485,9 @@ local function CreateNexaraCustomUI(ctx)
         ["Skill Lock"] = "Захват навыка рывка",
         ["Auto Stalk (No Slow)"] = "Авто-сталкинг 360° (без замедления)",
         ["Lunge Aim Lock"] = "Аим при выпаде",
+        ["Anti Blind"] = "Анти-ослепление",
+        ["Corrupt Silent Aim"] = "Тихий аим волны (Corrupt)",
+        ["Corrupt Aim Lock"] = "Аим-лок волны (Corrupt)",
         ["Adjust camera zoom & stretched view"] = "Настройка FOV и растяжения экрана",
         ["Show who the Killer is before match starts"] = "Показать киллера до начала матча",
         ["Walk through the Killer without body-blocking"] = "Проходить сквозь киллера без блока",
@@ -4848,6 +4866,9 @@ local function CreateNexaraCustomUI(ctx)
         ["Skill Lock"] = "Travar Skill de Avanço",
         ["Auto Stalk (No Slow)"] = "Auto Stalk 360° (Sem Lentidão)",
         ["Lunge Aim Lock"] = "Travar mira no golpe",
+        ["Anti Blind"] = "Anti-cegueira",
+        ["Corrupt Silent Aim"] = "Silent Aim da onda (Corrupt)",
+        ["Corrupt Aim Lock"] = "Travar câmera na onda (Corrupt)",
         ["Adjust camera zoom & stretched view"] = "Ajuste FOV e tela esticada",
         ["Show who the Killer is before match starts"] = "Mostra quem é o Killer antes da partida",
         ["Walk through the Killer without body-blocking"] = "Atravesse o Killer sem colisão",
@@ -5226,6 +5247,9 @@ local function CreateNexaraCustomUI(ctx)
         ["Skill Lock"] = "Fijar Habilidad de Embestida",
         ["Auto Stalk (No Slow)"] = "Auto Stalk 360° (Sin Lentitud)",
         ["Lunge Aim Lock"] = "Fijar mira en ataque",
+        ["Anti Blind"] = "Anti-ceguera",
+        ["Corrupt Silent Aim"] = "Silent Aim de onda (Corrupt)",
+        ["Corrupt Aim Lock"] = "Fijar cámara en onda (Corrupt)",
         ["Adjust camera zoom & stretched view"] = "Ajusta FOV y pantalla estirada",
         ["Show who the Killer is before match starts"] = "Muestra quién es el Killer antes de iniciar",
         ["Walk through the Killer without body-blocking"] = "Atraviesa al Killer sin colisión",
@@ -11509,6 +11533,30 @@ local function CreateNexaraCustomUI(ctx)
         Config.Killer_SpeedPct = s
         if Config.Killer_SpeedEnabled and ctx and ctx.SyncKillerSpeedBoost then pcall(ctx.SyncKillerSpeedBoost) end
     end)
+    W.killerAntiBlind = KillerCombatMod:AddCheckbox("Anti Blind", Config.Killer_AntiBlind == true, nil, function(v)
+        Config.Killer_AntiBlind = (v == true)
+        if ctx and ctx.SyncKillerAntiBlind then pcall(ctx.SyncKillerAntiBlind) end
+    end)
+
+    local KillerAbyssMod = WindowObj:CreateModule("Miscellaneous_Killer", "Right", "Abysswalker", "Camera lock for Corrupt wave")
+    W.abyssAimLock = KillerAbyssMod:AddCheckboxWithSlider("Corrupt Aim Lock", Config.Abyss_AimLock == true, 5, 30, math.clamp(math.floor(tonumber(Config.Abyss_AimSmooth) or 16), 5, 30), "", "Smooth", function(v)
+        Config.Abyss_AimLock = (v == true)
+        if Config.Abyss_AimLock and TofCombat and TofCombat.EnsureAbyssHooks then
+            pcall(TofCombat.EnsureAbyssHooks)
+        elseif TofCombat and TofCombat.ClearAbyssState then
+            pcall(TofCombat.ClearAbyssState)
+        end
+        if _G.Nexara_VD_RefreshNamecall then pcall(_G.Nexara_VD_RefreshNamecall) end
+    end, function(s)
+        Config.Abyss_AimSmooth = s
+    end)
+    W.abyssFovEn = KillerAbyssMod:AddCheckbox("FOV Circle", Config.Abyss_ShowFOV ~= false, Config.Color_Abyss_FOV or Color3.fromRGB(165, 115, 255),
+        function(v) Config.Abyss_ShowFOV = (v == true) end,
+        function(c) Config.Color_Abyss_FOV = c end
+    )
+    W.abyssFovRad = KillerAbyssMod:AddSlider("FOV Radius", 60, 600, math.clamp(math.floor(tonumber(Config.Abyss_FOV) or 280), 60, 600), "px", function(v)
+        Config.Abyss_FOV = v
+    end)
 
     local LightingMod = WindowObj:CreateModule("Miscellaneous_Lighting", "Full", "Lighting", "Brighten dark maps & remove fog")
 
@@ -12236,6 +12284,15 @@ local function CreateNexaraCustomUI(ctx)
         end
         if W.stalkerSkillLock then W.stalkerSkillLock.Set(Config.Stalker_SkillLock == true, true) end
         if W.stalkerAutoStalk then W.stalkerAutoStalk.Set(Config.Stalker_AutoStalk == true, true) end
+        if W.abyssAimLock then
+            W.abyssAimLock.Set(Config.Abyss_AimLock == true, true)
+            W.abyssAimLock.SetSlider(math.clamp(math.floor(tonumber(Config.Abyss_AimSmooth) or 16), 5, 30), true)
+        end
+        if W.abyssFovEn then
+            W.abyssFovEn.Set(Config.Abyss_ShowFOV ~= false, true)
+            W.abyssFovEn.SetColor(Config.Color_Abyss_FOV or Color3.fromRGB(165, 115, 255))
+        end
+        if W.abyssFovRad then W.abyssFovRad.Set(math.clamp(math.floor(tonumber(Config.Abyss_FOV) or 280), 60, 600), true) end
         if W.killerLungeLock then
             W.killerLungeLock.Set(Config.Killer_LungeLock == true, true)
             W.killerLungeLock.SetSlider(math.floor(Config.Killer_LungeLockSmooth or 18), true)
@@ -12249,6 +12306,10 @@ local function CreateNexaraCustomUI(ctx)
             W.killerSpeedBoost.Set(Config.Killer_SpeedEnabled == true, true)
             W.killerSpeedBoost.SetSlider(math.clamp(math.floor(tonumber(Config.Killer_SpeedPct) or 2), 1, 4), true)
             if ctx and ctx.SyncKillerSpeedBoost then pcall(ctx.SyncKillerSpeedBoost) end
+        end
+        if W.killerAntiBlind then
+            W.killerAntiBlind.Set(Config.Killer_AntiBlind == true, true)
+            if ctx and ctx.SyncKillerAntiBlind then pcall(ctx.SyncKillerAntiBlind) end
         end
         W.fb.Set(Config.Fullbright == true, true)
         W.nf.Set((Config.NoFog == true or Config.RemoveFog == true), true)
@@ -14205,10 +14266,12 @@ local function CreateNexaraCustomUI(ctx)
                     LocalPlayer.Idled:Connect(function()
                         if Config.AntiAFK then
                             local vu = game:GetService("VirtualUser")
-                            if vu then
-                                vu:Button2Down(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+                            local cam = workspace.CurrentCamera
+                            if vu and cam then
+                                vu:Button2Down(Vector2.new(0, 0), cam.CFrame)
                                 task.wait(0.1)
-                                vu:Button2Up(Vector2.new(0, 0), workspace.CurrentCamera.CFrame)
+                                local cam2 = workspace.CurrentCamera
+                                if cam2 then vu:Button2Up(Vector2.new(0, 0), cam2.CFrame) end
                             end
                         end
                     end)
@@ -14972,6 +15035,7 @@ local function CreateNexaraCustomUI(ctx)
         _G.__Nexara_AlwaysFastVault = (Config.AlwaysFastVault == true)
         if ctx and ctx.SyncKillerFastVault then pcall(ctx.SyncKillerFastVault) end
         if ctx and ctx.SyncKillerSpeedBoost then pcall(ctx.SyncKillerSpeedBoost) end
+        if ctx and ctx.SyncKillerAntiBlind then pcall(ctx.SyncKillerAntiBlind) end
         if ctx and ctx.SyncSurvVaultSpeed then pcall(ctx.SyncSurvVaultSpeed) end
         if ctx and ctx.SyncPerfectLanding then pcall(ctx.SyncPerfectLanding) end
         if ctx and ctx.SyncFlowstate then pcall(ctx.SyncFlowstate) end
