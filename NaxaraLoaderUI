@@ -4443,13 +4443,14 @@ local function CreateNexaraCustomUI(ctx)
     CfgChevIcon.ZIndex = 18
     CfgChevIcon.Parent = CfgDropTrigger
 
-    local CfgFlyout = Instance.new("CanvasGroup")
+    local cfgIsCanvas = (Theme._mainIsCanvas == true)
+    local CfgFlyout = Instance.new(cfgIsCanvas and "CanvasGroup" or "Frame")
     CfgFlyout.Name = "Nexara_ConfigFlyout"
     CfgFlyout.Size = UDim2.fromOffset(290, 294)
     CfgFlyout.Position = UDim2.fromOffset(200, 120)
     CfgFlyout.BackgroundTransparency = 1
     CfgFlyout.BorderSizePixel = 0
-    CfgFlyout.GroupTransparency = 1
+    if cfgIsCanvas then CfgFlyout.GroupTransparency = 1 end
     CfgFlyout.Visible = false
     CfgFlyout.ZIndex = 130
     CfgFlyout.Parent = ScreenGui
@@ -5124,10 +5125,9 @@ local function CreateNexaraCustomUI(ctx)
         end
         TweenService:Create(CfgChevIcon, TweenInfo.new(0.16), { Rotation = 0 }):Play()
         TweenService:Create(CfgPillStroke, TweenInfo.new(0.16), { Color = Theme.CardStroke }):Play()
-        Theme._cfgTw.out = TweenService:Create(CfgFlyout, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-            GroupTransparency = 1,
-            Position = UDim2.fromOffset(CfgFlyout.Position.X.Offset, CfgFlyout.Position.Y.Offset - 6),
-        })
+        local outProps = { Position = UDim2.fromOffset(CfgFlyout.Position.X.Offset, CfgFlyout.Position.Y.Offset - 6) }
+        if cfgIsCanvas then outProps.GroupTransparency = 1 end
+        Theme._cfgTw.out = TweenService:Create(CfgFlyout, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In), outProps)
         Theme._cfgTw.scale = TweenService:Create(CfgFlyScale, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.95 })
         Theme._cfgTw.scale:Play()
         Theme._cfgTw.out.Completed:Connect(function()
@@ -5177,14 +5177,13 @@ local function CreateNexaraCustomUI(ctx)
             if tx then
                 CfgFlyout.Position = UDim2.fromOffset(tx, ty - 8)
             end
-            CfgFlyout.GroupTransparency = 1
+            if cfgIsCanvas then CfgFlyout.GroupTransparency = 1 end
             CfgFlyScale.Scale = 0.94
             CfgFlyout.Visible = true
             local openInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-            Theme._cfgTw.open = TweenService:Create(CfgFlyout, openInfo, {
-                GroupTransparency = 0,
-                Position = tx and UDim2.fromOffset(tx, ty) or CfgFlyout.Position,
-            })
+            local openProps = { Position = tx and UDim2.fromOffset(tx, ty) or CfgFlyout.Position }
+            if cfgIsCanvas then openProps.GroupTransparency = 0 end
+            Theme._cfgTw.open = TweenService:Create(CfgFlyout, openInfo, openProps)
             Theme._cfgTw.open:Play()
             Theme._cfgTw.scale = TweenService:Create(CfgFlyScale, openInfo, { Scale = 1 })
             Theme._cfgTw.scale:Play()
@@ -15908,7 +15907,7 @@ local function CreateNexaraCustomUI(ctx)
     end)
     ConfigSys.KeyedWidgets.LockGUI = W.lockGui
 
-    function Theme.SetAutoExecute(enabled)
+    function Theme.SetAutoExecute(enabled, forceRequeue)
         local want = (enabled == true)
         local flagFile = "Nexara_VD_AutoExec.flag"
         if want then
@@ -15919,20 +15918,27 @@ local function CreateNexaraCustomUI(ctx)
                 or queueonteleport
                 or (type(getgenv) == "function" and (getgenv().queue_on_teleport or getgenv().queueonteleport))
             if type(qot) ~= "function" then return false end
-            if _G.Nexara_AutoExecQueued then return true end
-            local sk = (type(getgenv) == "function" and getgenv().script_key) or _G.script_key
-            local keyPrefix = (type(sk) == "string" and sk ~= "") and ("script_key=" .. string.format("%q", sk) .. ";") or ""
+            if _G.Nexara_AutoExecQueued and not forceRequeue then return true end
+            local sk = (type(getgenv) == "function" and getgenv().script_key) or _G.script_key or script_key
+            local keyPrefix = ""
+            if type(sk) == "string" and sk ~= "" then
+                local qk = string.format("%q", sk)
+                keyPrefix = "_g.script_key=" .. qk .. ";_G.script_key=" .. qk .. ";script_key=" .. qk .. ";"
+            end
             local payload = 'local _g=(type(getgenv)=="function" and getgenv()) or _G;'
                 .. 'if _g._Nexara_AutoExecRunning then return end;_g._Nexara_AutoExecRunning=true;'
                 .. 'repeat task.wait(0.25) until game:IsLoaded();'
                 .. 'if type(isfile)=="function" and type(readfile)=="function" then '
                 .. 'local ok,v=pcall(readfile,"' .. flagFile .. '");'
-                .. 'if not isfile("' .. flagFile .. '") or not ok or v~="1" then _g._Nexara_AutoExecRunning=nil;return end end;'
-                .. 'local _ps=game:GetService("Players");local _t0=os.clock();'
+                .. 'if not isfile("' .. flagFile .. '") or not ok or tostring(v or ""):gsub("%s+","")~="1" then _g._Nexara_AutoExecRunning=nil;return end end;'
+                .. 'local _ps=game:GetService("Players");local _rs=game:GetService("ReplicatedStorage");local _t0=os.clock();'
                 .. 'while not _ps.LocalPlayer and (os.clock()-_t0)<15 do task.wait(0.2) end;'
                 .. 'if _ps.LocalPlayer then local _t1=os.clock();while not _ps.LocalPlayer:FindFirstChildOfClass("PlayerGui") and (os.clock()-_t1)<10 do task.wait(0.2) end end;'
-                .. 'local _uis=game:GetService("UserInputService");'
-                .. 'task.wait((_uis and _uis.TouchEnabled) and 3.5 or 1.5);'
+                .. 'local _uis=game:GetService("UserInputService");local _mob=(_uis and _uis.TouchEnabled) and true or false;'
+                .. 'local _t2=os.clock();while (os.clock()-_t2)<(_mob and 18 or 8) do '
+                .. 'local st=_rs:GetAttribute("RankedState");local arr=_rs:GetAttribute("RankedArrivalPending");local ret=_ps.LocalPlayer and _ps.LocalPlayer:GetAttribute("RankedReturning");'
+                .. 'if st~="Loading" and st~="Waiting" and arr~=true and ret~=true then break end;task.wait(0.35) end;'
+                .. 'task.wait(_mob and 3.0 or 1.5);'
                 .. keyPrefix
                 .. 'local _req=(type(request)=="function" and request) or (type(http_request)=="function" and http_request) or (type(_g.syn)=="table" and type(_g.syn.request)=="function" and _g.syn.request);'
                 .. 'local u={"https://cdn.jsdelivr.net/gh/NexaraScripting/-NexaraLoader@main/ChiChi","https://raw.githubusercontent.com/NexaraScripting/-NexaraLoader/main/ChiChi","https://api.luarmor.net/files/v4/loaders/3076d9b80015a808a37f09d10183ce43.lua"};'
@@ -15945,6 +15951,7 @@ local function CreateNexaraCustomUI(ctx)
             if ok then _G.Nexara_AutoExecQueued = true end
             return ok
         else
+            _G.Nexara_AutoExecQueued = nil
             if type(delfile) == "function" and type(isfile) == "function" and isfile(flagFile) then
                 pcall(delfile, flagFile)
             elseif type(writefile) == "function" then
