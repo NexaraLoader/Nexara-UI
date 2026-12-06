@@ -167,7 +167,7 @@ local function CreateNexaraCustomUI(ctx)
             Config.AutoParry_SwingTrail = true
             Config.AutoParry_WallCheck = true
             Config.AutoParry_Delay = 0.0
-            Config.AutoParry_MaxAngle = 42
+            Config.AutoParry_MaxAngle = 55
             Config.Tof_Prediction = true
             Config.Tof_TargetMode = "Auto (Killer)"
             for _, deadKey in ipairs({
